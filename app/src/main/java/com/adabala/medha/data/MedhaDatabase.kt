@@ -805,9 +805,6 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
     fun savesAck(through: Long): Int =
         writableDatabase.delete("saves", "id <= ?", arrayOf(through.toString()))
 
-    fun kvDeleteByClient(clientId: String): Int =
-        writableDatabase.delete("kv", "clientId=?", arrayOf(clientId))
-
     /** Keys under [prefix], newest first. [prefix] must already be scoped. */
     fun kvList(prefix: String, limit: Int, offset: Int): List<Triple<String, String, Long>> {
         val out = ArrayList<Triple<String, String, Long>>()

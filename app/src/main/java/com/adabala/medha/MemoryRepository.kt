@@ -20,11 +20,6 @@ class MemoryRepository(private val db: MedhaDatabase) {
             ?: error("Failed to create conversation for session $sessionId")
     }
 
-    fun appendMessage(conversationId: Long, role: String, content: String) {
-        db.insertMessage(conversationId, role, content)
-        db.touchConversation(conversationId, null)
-    }
-
     /** Persists a completed exchange atomically so a crash cannot orphan a turn. */
     fun appendTurn(conversationId: Long, userText: String, assistantText: String) =
         db.insertTurn(conversationId, userText, assistantText)
