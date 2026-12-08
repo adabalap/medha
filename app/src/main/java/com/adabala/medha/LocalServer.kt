@@ -2089,6 +2089,12 @@ class LocalServer(
                                     // the consumer gets exactly the key the
                                     // UNIQUE index was built on.
                                     put("fp", SavePolicy.fingerprint(r.origin, r.title, r.text, r.postedAt))
+                                    // What Medha knew beyond the words (SavePolicy.linksIn).
+                                    // Additive: an older agent ignores them.
+                                    r.kind?.let { put("kind", it) }
+                                    r.link?.let { put("link", it) }
+                                    putJsonArray("links") { SavePolicy.linksIn(r.text).forEach { add(it) } }
+                                    put("lines", SavePolicy.lineCount(r.text))
                                 }
                             }
                         }

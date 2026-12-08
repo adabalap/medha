@@ -162,7 +162,9 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
                 title TEXT NOT NULL,
                 text TEXT NOT NULL,
                 truncated INTEGER NOT NULL DEFAULT 0,
-                fp TEXT NOT NULL
+                fp TEXT NOT NULL,
+                kind TEXT,
+                link TEXT
             )
             """.trimIndent()
         )
@@ -186,7 +188,10 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
     override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
         // Additive migrations only. Never drop user memory.
         if (oldV < 6) {
-            createSaves(db)
+            createSaves(db)          // already carries v7's columns
+        } else if (oldV < 7) {
+            db.execSQL("ALTER TABLE saves ADD COLUMN kind TEXT")
+            db.execSQL("ALTER TABLE saves ADD COLUMN link TEXT")
         }
         if (oldV < 5) {
             createCaptures(db)
@@ -706,7 +711,9 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
         val origin: String,
         val title: String,
         val text: String,
-        val truncated: Boolean
+        val truncated: Boolean,
+        val kind: String? = null,
+        val link: String? = null
     )
 
     /**
@@ -726,10 +733,14 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
         title: String,
         text: String,
         truncated: Boolean,
-        fp: String
+        fp: String,
+        kind: String? = null,
+        link: String? = null
     ): Long {
         val db = writableDatabase
         val v = ContentValues().apply {
+            put("kind", kind)
+            put("link", link)
             put("at", at)
             put("postedAt", postedAt)
             put("origin", origin)
@@ -757,7 +768,7 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
     /** Pending saves after [since], oldest first, at most [limit]. */
     fun savesSince(since: Long, limit: Int): List<Save> =
         readableDatabase.rawQuery(
-            "SELECT id, at, postedAt, origin, title, text, truncated FROM saves " +
+            "SELECT id, at, postedAt, origin, title, text, truncated, kind, link FROM saves " +
                 "WHERE id > ? ORDER BY id ASC LIMIT ?",
             arrayOf(since.toString(), limit.toString())
         ).use { c ->
@@ -766,7 +777,8 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
                     add(
                         Save(
                             c.getLong(0), c.getLong(1), c.getLong(2), c.getString(3),
-                            c.getString(4), c.getString(5), c.getInt(6) != 0
+                            c.getString(4), c.getString(5), c.getInt(6) != 0,
+                            c.getString(7), c.getString(8)
                         )
                     )
                 }
@@ -878,7 +890,7 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
 
     companion object {
         private const val DB_NAME = "medha.db"
-        private const val DB_VERSION = 6
+        private const val DB_VERSION = 7
 
         /** Hard cap on rows pulled into memory by any single fallback scan. */
         const val MAX_SCAN = 2000

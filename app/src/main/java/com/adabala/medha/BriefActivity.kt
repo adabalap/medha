@@ -476,7 +476,7 @@ class BriefActivity : AppCompatActivity() {
      */
     private fun save(line: BriefRender.Line) {
         val now = System.currentTimeMillis()
-        val row = SavePolicy.row(originOf(line), line.title, line.text, line.postedAt, now)
+        val row = SavePolicy.row(originOf(line), line.title, line.text, line.postedAt, now, line.kind, line.link)
             ?: return toast(getString(R.string.brief_save_nothing))
         val app = applicationContext
         Thread {
@@ -485,7 +485,8 @@ class BriefActivity : AppCompatActivity() {
             // "the write itself failed".
             val id = runCatching {
                 MedhaDatabase.get(app).saveAdd(
-                    now, row.postedAt, row.origin, row.title, row.text, row.truncated, row.fp
+                    now, row.postedAt, row.origin, row.title, row.text, row.truncated, row.fp,
+                    row.kind, row.link
                 )
             }.getOrElse { e ->
                 Diagnostics.w(TAG, "save failed: ${e.message}")

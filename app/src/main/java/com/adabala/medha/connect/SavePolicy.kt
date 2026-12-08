@@ -196,8 +196,42 @@ object SavePolicy {
         val title: String,
         val text: String,
         val truncated: Boolean,
-        val fp: String
+        val fp: String,
+        /** The brief row's kind ([com.adabala.medha.notify.BriefPolicy.KINDS]), or null. */
+        val kind: String? = null,
+        /** The row's tap target, already safe, or null. */
+        val link: String? = null
     )
+
+    /**
+     * What Medha knew about a save beyond its words, sent with it so
+     * Quicksilver does not have to guess it back.
+     *
+     * Facts only, never judgements: the brief's kind for the row (from the
+     * app and Android's category, which Quicksilver cannot see), the row's
+     * tap target, the links in the text and how many lines it has. What the
+     * save BECOMES is decided in Quicksilver, against notes Medha has never
+     * seen; the fingerprint does not include any of this, so a save keeps
+     * its identity whatever is sent alongside it.
+     */
+    const val MAX_LINKS = 5
+
+    private val URL = Regex("""https?://[^\s<>"')\]]+""", RegexOption.IGNORE_CASE)
+
+    /** The safe http(s) links in [text], in order, without repeats, at most [MAX_LINKS]. */
+    fun linksIn(text: String?): List<String> {
+        if (text.isNullOrEmpty()) return emptyList()
+        val out = LinkedHashSet<String>()
+        for (m in URL.findAll(text)) {
+            val u = m.value.trimEnd('.', ',', ';', ':', '!', '?')
+            com.adabala.medha.notify.BriefJson.safeLinkOrNull(u)?.let { out += it }
+            if (out.size == MAX_LINKS) break
+        }
+        return out.toList()
+    }
+
+    /** Non-blank lines, so the inbox can suggest a checklist without re-parsing. */
+    fun lineCount(text: String?): Int = text?.lineSequence()?.count { it.isNotBlank() } ?: 0
 
     /**
      * The row to store for a brief line, or null when there is nothing worth
@@ -217,12 +251,24 @@ object SavePolicy {
      * substitute: it still separates this week's save from next week's,
      * which is the property the key exists for.
      */
-    fun row(origin: String?, title: String?, text: String?, postedAt: Long?, now: Long): Row? {
+    fun row(
+        origin: String?,
+        title: String?,
+        text: String?,
+        postedAt: Long?,
+        now: Long,
+        kind: String? = null,
+        link: String? = null
+    ): Row? {
         if (!isSavable(title, text)) return null
         val o = origin ?: ""
         val t = clipTitle(title)
         val x = clipText(text)
         val p = postedAt ?: now
-        return Row(p, o, t, x, wasTruncated(title, text), fingerprint(o, t, x, p))
+        return Row(
+            p, o, t, x, wasTruncated(title, text), fingerprint(o, t, x, p),
+            kind = com.adabala.medha.notify.BriefPolicy.kindOrNull(kind),
+            link = com.adabala.medha.notify.BriefJson.safeLinkOrNull(link)
+        )
     }
 }

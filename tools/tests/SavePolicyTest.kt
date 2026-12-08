@@ -156,6 +156,25 @@ fun main() {
     check("…not on the original, which nothing downstream ever sees",
         big?.fp != SavePolicy.fingerprint("WhatsApp", "t", huge, 5L))
 
+    println("\nwhat Medha knew beyond the words")
+    val links = SavePolicy.linksIn(
+        "Pay at https://pay.example.in/x. Track: https://t.co/abc, again https://pay.example.in/x and javascript:alert(1)"
+    )
+    eq("links are found in order, without repeats or trailing punctuation", links,
+        listOf("https://pay.example.in/x", "https://t.co/abc"))
+    check("…and only http(s): a javascript: link is not a link", links.none { it.startsWith("javascript") })
+    val many = (1..9).joinToString(" ") { "https://e.example/$it" }
+    eq("at most MAX_LINKS are sent", SavePolicy.linksIn(many).size, SavePolicy.MAX_LINKS)
+    eq("no text, no links", SavePolicy.linksIn(null), emptyList<String>())
+    eq("lines counts what has words on it", SavePolicy.lineCount("Onion\n\n  \nBanana\nBellam"), 3)
+    eq("…and no text has none", SavePolicy.lineCount(null), 0)
+    val k = SavePolicy.row("WhatsApp", "t", "x", 5L, now, "event", "https://wa.me/1")
+    eq("a row keeps the brief's kind", k?.kind, "event")
+    eq("…and its tap target", k?.link, "https://wa.me/1")
+    eq("…and neither changes its identity", k?.fp, SavePolicy.row("WhatsApp", "t", "x", 5L, now)?.fp)
+    val bad = SavePolicy.row("WhatsApp", "t", "x", 5L, now, "not-a-kind", "intent://x")
+    check("an unknown kind and an unsafe link are dropped, not stored", bad?.kind == null && bad?.link == null)
+
     println("\ncursor arithmetic — borrowed from the capture log on purpose")
     eq("a null cursor starts at the beginning", SavePolicy.cursor(null), 0L)
     eq("a negative cursor starts at the beginning", SavePolicy.cursor(-9L), 0L)

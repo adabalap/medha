@@ -251,7 +251,6 @@ tools/tests/check_symbols_mutations.sh
 tools/tests/hg_agent_transcribe_test.py
 tools/tests/medha_brief_client_test.js
 tools/tests/medha_brief_py_test.py
-tools/tests/package-lock.json
 tools/tests/package.json
 tools/tests/run.sh
 tools/tests/sample_pwa_smoke_test.js

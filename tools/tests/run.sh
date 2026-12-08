@@ -208,8 +208,8 @@ echo "== SavePolicyTest =="
 # other half -- they have to stop a double tap WITHOUT stopping the same
 # grocery list being saved again next week, which is why postedAt is in the
 # key and why the separator is a character notification text cannot contain.
-kotlinc "$SRC/connect/SavePolicy.kt" "$SRC/connect/CapturePolicy.kt" "$SRC/notify/BriefPolicy.kt" SavePolicyTest.kt \
-  -include-runtime -d "$WORK/save.jar"
+kotlinc stubs/org/json/Stubs.kt "$SRC/connect/SavePolicy.kt" "$SRC/connect/CapturePolicy.kt" "$SRC/notify/BriefPolicy.kt" \
+  "$SRC/notify/BriefJson.kt" SavePolicyTest.kt -include-runtime -d "$WORK/save.jar"
 java -jar "$WORK/save.jar"
 
 echo
