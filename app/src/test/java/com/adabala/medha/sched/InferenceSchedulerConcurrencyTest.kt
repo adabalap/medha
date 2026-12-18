@@ -3,10 +3,12 @@ package com.adabala.medha.sched
 import android.content.Context
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -182,10 +184,18 @@ class InferenceSchedulerConcurrencyTest {
         val scheduler = schedulerWith(requestTimeoutMs = 1_000)
         val neverCompletes = CompletableDeferred<Unit>()
 
-        // Request 1 holds the engine mutex indefinitely (simulates a wedged
-        // native call — exactly the scenario TimedOut exists for).
+        // Request 1 holds the engine mutex indefinitely: a wedged native call,
+        // which (see InferenceScheduler's doc) does not observe cancellation,
+        // so NonCancellable. A plain await() would itself be cancelled by
+        // submit()'s own timeout and free the engine -- not the scenario, and
+        // the holder's TimedOut escaped launch and failed this test the first
+        // time it ever ran. The holder ends in TimedOut too; that is expected.
         val holder = launch {
-            scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) { neverCompletes.await() }
+            runCatching {
+                scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) {
+                    withContext(NonCancellable) { neverCompletes.await() }
+                }
+            }
         }
         runCurrent() // let `holder` actually take the mutex before probing
 
