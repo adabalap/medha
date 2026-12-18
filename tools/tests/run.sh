@@ -55,6 +55,12 @@ kotlinc "$SRC/sched/SchedulerConfig.kt" SchedulerConfigTest.kt \
 java -jar "$WORK/sched.jar"
 
 echo
+echo "== WakeGateTest =="
+kotlinc "$SRC/sched/WakeGate.kt" WakeGateTest.kt \
+  -include-runtime -d "$WORK/wake.jar"
+java -jar "$WORK/wake.jar"
+
+echo
 echo "== EmbedderTest =="
 kotlinc "$SRC/rag/Embedder.kt" EmbedderTest.kt \
   -include-runtime -d "$WORK/embed.jar"

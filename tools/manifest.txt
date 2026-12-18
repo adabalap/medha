@@ -61,6 +61,7 @@ app/src/main/java/com/adabala/medha/rag/Embedder.kt
 app/src/main/java/com/adabala/medha/rag/Retriever.kt
 app/src/main/java/com/adabala/medha/sched/InferenceScheduler.kt
 app/src/main/java/com/adabala/medha/sched/SchedulerConfig.kt
+app/src/main/java/com/adabala/medha/sched/WakeGate.kt
 app/src/main/java/com/adabala/medha/ui/ClientListAdapter.kt
 app/src/main/res/drawable/badge_amber.xml
 app/src/main/res/drawable/badge_indigo.xml
@@ -165,6 +166,7 @@ docs/RELEASE-v0.21.0.md
 docs/RELEASE-v0.22.0.md
 docs/RELEASE-v0.23.0.md
 docs/RELEASE-v0.24.0.md
+docs/RELEASE-v0.24.1.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md
@@ -242,6 +244,7 @@ tools/tests/SavePolicyTest.kt
 tools/tests/SchedulerConfigTest.kt
 tools/tests/TokenCapTest.kt
 tools/tests/TranscriptionRequestTest.kt
+tools/tests/WakeGateTest.kt
 tools/tests/WavTest.kt
 tools/tests/WidgetCallShapesTest.kt
 tools/tests/WidgetCodesTest.kt

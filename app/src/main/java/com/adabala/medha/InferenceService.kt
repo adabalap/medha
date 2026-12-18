@@ -20,6 +20,7 @@ import com.adabala.medha.notify.NotificationHub
 import com.adabala.medha.sched.InferenceScheduler
 import com.adabala.medha.net.PortProbe
 import com.adabala.medha.sched.SchedulerConfig
+import com.adabala.medha.sched.WakeGate
 import com.adabala.medha.rag.AiEdgeEmbedder
 import com.adabala.medha.rag.Embedder
 import com.adabala.medha.rag.NoEmbedder
@@ -43,7 +44,8 @@ class InferenceService : Service() {
     private lateinit var scheduler: InferenceScheduler
     private lateinit var registry: ClientRegistry
     private lateinit var notifier: NotificationHub
-    private var wakeLock: PowerManager.WakeLock? = null
+    /** CPU stays awake only while a request or a model load is working (see WakeGate). */
+    private lateinit var wake: WakeGate
 
     private var currentPort: Int = -1
     private var loadJob: Job? = null
@@ -53,9 +55,9 @@ class InferenceService : Service() {
         engine = LlmEngine(applicationContext)
         registry = ClientRegistry.get(applicationContext)
         notifier = NotificationHub(applicationContext)
-        scheduler = InferenceScheduler(applicationContext, loadSchedulerConfig())
+        wake = systemWakeGate()
+        scheduler = InferenceScheduler(applicationContext, loadSchedulerConfig(), wake)
         startForeground(NOTIF_ID, buildNotification("Starting Medha…"))
-        acquireWakeLock()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -121,7 +123,7 @@ class InferenceService : Service() {
                     // rediscovered rather than inheriting an answer.
                     val hintKey = rungHintKey(modelPath, backend.name)
                     val whyKey = hintKey + WHY_SUFFIX
-                    engine.load(
+                    wake.held { engine.load(
                         modelPath,
                         backend,
                         enableMultimodal = prefs.getBoolean(KEY_MULTIMODAL, true),
@@ -132,7 +134,7 @@ class InferenceService : Service() {
                         // recorded, and /health silently drops a
                         // diagnostic it showed on the previous boot.
                         constraintHint = prefs.getString(whyKey, null)
-                    )
+                    ) }
                     // Persist only on success, and only a rung worth
                     // caching -- storing "text-only" would put it first
                     // next time, where it succeeds immediately and the
@@ -215,7 +217,7 @@ class InferenceService : Service() {
         engine.close()
         runCatching { embedder.close() }
         embedder = NoEmbedder
-        releaseWakeLock()
+        wake.releaseAll()
         scope.cancel()
         super.onDestroy()
     }
@@ -235,17 +237,17 @@ class InferenceService : Service() {
 
     // ------------------------- wake lock -------------------------
 
-    private fun acquireWakeLock() {
+    // Was: one lock taken in onCreate and held for up to 12 hours, so the CPU
+    // never slept while Medha ran. Now the gate switches it on only while a
+    // request holds the engine or a model loads; each switch-on carries
+    // WakeGate.SAFETY_CAP_MS in case a native call never returns.
+    private fun systemWakeGate(): WakeGate {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Medha::Inference").apply {
-            setReferenceCounted(false)
-            acquire(WAKELOCK_TIMEOUT_MS)
+        val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Medha::Inference")
+            .apply { setReferenceCounted(false) }
+        return WakeGate { on ->
+            if (on) lock.acquire(WakeGate.SAFETY_CAP_MS) else if (lock.isHeld) lock.release()
         }
-    }
-
-    private fun releaseWakeLock() {
-        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
-        wakeLock = null
     }
 
     // ----------------------- notification ------------------------
@@ -290,7 +292,6 @@ class InferenceService : Service() {
         private const val TAG = "InferenceService"
         private const val CHANNEL_ID = "medha"
         private const val NOTIF_ID = 1
-        private const val WAKELOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000 // safety cap: 12h
 
         const val ACTION_STOP = "com.adabala.medha.STOP"
 

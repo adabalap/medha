@@ -48,7 +48,9 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class InferenceScheduler(
     private val appContext: Context,
-    @Volatile var config: SchedulerConfig = SchedulerConfig()
+    @Volatile var config: SchedulerConfig = SchedulerConfig(),
+    /** Held from the moment a request gets the engine until it lets go (see [WakeGate]). */
+    private val wake: WakeGate = WakeGate.NONE
 ) {
 
     enum class Priority { INTERACTIVE, BATCH }
@@ -139,6 +141,7 @@ class InferenceScheduler(
             }
             admitted = true
             if (priority == Priority.INTERACTIVE) interactiveWaiting.decrementAndGet()
+            wake.acquire()      // the engine is ours: keep the CPU up until close()
             return Permit(priority, deadline)
         } finally {
             if (!admitted) {
@@ -164,6 +167,7 @@ class InferenceScheduler(
             if (released) return
             released = true
             depth.decrementAndGet()
+            wake.release()
             engineGate.unlock()
         }
     }

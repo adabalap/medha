@@ -43,13 +43,75 @@ class InferenceSchedulerConcurrencyTest {
         context = mockk(relaxed = true)
     }
 
+    /** Records every switch of the wake lock. */
+    private val wakeSwitches = mutableListOf<Boolean>()
+    private val wake = WakeGate { on -> synchronized(wakeSwitches) { wakeSwitches += on } }
+
     private fun schedulerWith(
         maxQueueDepth: Int = 8,
         requestTimeoutMs: Long = 120_000
     ) = InferenceScheduler(
         context,
-        SchedulerConfig(maxQueueDepth = maxQueueDepth, requestTimeoutMs = requestTimeoutMs)
+        SchedulerConfig(maxQueueDepth = maxQueueDepth, requestTimeoutMs = requestTimeoutMs),
+        wake
     )
+
+    // ---- The CPU is kept awake only while the engine is working (WakeGate) ----
+
+    @Test
+    fun `the wake lock is on while a request runs and off once it returns`() = runTest {
+        val scheduler = schedulerWith()
+        var heldInside = -1
+        scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) { heldInside = wake.count }
+        assertEquals("held while the engine works", 1, heldInside)
+        assertEquals("released after", 0, wake.count)
+        assertEquals(listOf(true, false), wakeSwitches)
+    }
+
+    @Test
+    fun `the wake lock is released when the request throws`() = runTest {
+        val scheduler = schedulerWith()
+        runCatching { scheduler.submit<Unit>(InferenceScheduler.Priority.INTERACTIVE) { error("boom") } }
+        assertEquals(0, wake.count)
+        assertEquals(listOf(true, false), wakeSwitches)
+    }
+
+    @Test
+    fun `a request waiting in the queue does not hold the wake lock`() = runTest {
+        val scheduler = schedulerWith()
+        val release = CompletableDeferred<Unit>()
+        val first = launch { scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) { release.await() } }
+        runCurrent()
+        val second = launch { scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) { } }
+        runCurrent()
+        assertEquals("only the request holding the engine counts; the queued one adds nothing", 1, wake.count)
+        release.complete(Unit)
+        first.join(); second.join()
+        assertEquals(0, wake.count)
+        assertTrue("never switched on twice in a row", wakeSwitches.zipWithNext().all { (a, b) -> a != b })
+    }
+
+    @Test
+    fun `a streaming permit holds the wake lock until it is closed`() = runTest {
+        val scheduler = schedulerWith()
+        val permit = scheduler.acquire(InferenceScheduler.Priority.INTERACTIVE)
+        assertEquals(1, wake.count)
+        permit.close(); permit.close()
+        assertEquals("closed once or twice, the lock is off", 0, wake.count)
+    }
+
+    @Test
+    fun `a rejected request never touches the wake lock`() = runTest {
+        val scheduler = schedulerWith(maxQueueDepth = 1)
+        val release = CompletableDeferred<Unit>()
+        val first = launch { scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) { release.await() } }
+        runCurrent()
+        val rejected = runCatching { scheduler.submit(InferenceScheduler.Priority.INTERACTIVE) { } }.exceptionOrNull()
+        assertTrue(rejected is InferenceScheduler.Rejected)
+        assertEquals(listOf(true), wakeSwitches)
+        release.complete(Unit); first.join()
+        assertEquals(listOf(true, false), wakeSwitches)
+    }
 
     @Test
     fun `queue depth returns to zero after a request completes`() = runTest {
