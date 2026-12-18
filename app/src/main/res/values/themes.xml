@@ -26,6 +26,19 @@
         <item name="materialAlertDialogTheme">@style/Theme.Medha.Dialog</item>
     </style>
 
+    <!-- The brief: Mission control. Its own surfaces rather than the wallpaper's
+         (dynamic colour), so it reads as Medha's instrument; light and dark both
+         come from values / values-night, so the system setting is still followed. -->
+    <style name="Theme.Medha.Brief" parent="Theme.Medha">
+        <item name="colorSurface">@color/brief_screen_bg</item>
+        <item name="colorOnSurface">@color/brief_headline</item>
+        <item name="android:windowBackground">@color/brief_screen_bg</item>
+        <item name="android:statusBarColor">@color/brief_screen_bg</item>
+        <item name="android:textColorPrimary">@color/brief_headline</item>
+        <item name="android:textColorSecondary">@color/orbit_haze</item>
+        <item name="colorPrimary">@color/brief_accent</item>
+    </style>
+
     <style name="Theme.Medha.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="buttonBarPositiveButtonStyle">@style/Widget.Medha.DialogButton.Tonal</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.Medha.DialogButton</item>

@@ -151,4 +151,7 @@
     <color name="dot_working">#9A6400</color>        <!-- starting, loading -->
     <color name="dot_error">#A8261B</color>
     <color name="dot_idle">#6B6880</color>
+    <!-- Orbit ring (brief, Mission control direction). -->
+    <color name="orbit_track">#E4E1F7</color>
+    <color name="orbit_haze">#6E6A99</color>
 </resources>

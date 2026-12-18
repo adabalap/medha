@@ -423,4 +423,10 @@ Licensed under the terms in the project repository.</string>
     <string name="btn_pick_model_first">Choose model file</string>
     <string name="status_no_model">No model chosen yet. Tap below to pick a .litertlm file.</string>
     <string name="add_client">Add an API client</string>
+    <!-- Orbit ring on the brief -->
+    <string name="orbit_left_today">left today</string>
+    <string name="orbit_overdue">overdue</string>
+    <string name="orbit_clear">all clear today</string>
+    <string name="orbit_later">%1$d later or undated</string>
+    <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
 </resources>

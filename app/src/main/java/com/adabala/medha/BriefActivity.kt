@@ -24,9 +24,9 @@ import com.adabala.medha.data.MedhaDatabase
 import com.adabala.medha.diag.Diagnostics
 import com.adabala.medha.notify.BriefPolicy
 import com.adabala.medha.notify.BriefRender
+import com.adabala.medha.notify.OrbitGeometry
 import com.adabala.medha.notify.BriefTriage
 import com.adabala.medha.notify.NotificationHub
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
@@ -53,13 +53,15 @@ class BriefActivity : AppCompatActivity() {
     private lateinit var binding: ActivityBriefBinding
     private val hub by lazy { NotificationHub(applicationContext) }
 
+    private var orbitShown = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Material You, on this screen too. Must run before any view is
         // inflated: it swaps the theme's colour roles for the ones derived
         // from the wallpaper, and anything already inflated keeps the old
         // ones. A no-op below API 31, where there is no system palette.
-        DynamicColors.applyToActivityIfAvailable(this)
+        // No DynamicColors here: the brief keeps its own Mission control surfaces (Theme.Medha.Brief).
         binding = ActivityBriefBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -143,6 +145,7 @@ class BriefActivity : AppCompatActivity() {
             binding.briefEmpty.visibility = View.VISIBLE
             binding.briefSubtitle.visibility = View.GONE
             binding.briefOverdue.visibility = View.GONE
+            binding.briefOrbit.show(OrbitGeometry.layout(emptyList(), now, BriefPolicy.deviceOffset(now)), animate = false)
             return
         }
 
@@ -170,6 +173,9 @@ class BriefActivity : AppCompatActivity() {
         val face = BriefRender.face(
             agenda, now, offset, EVERYTHING
         )
+        // The ring: settle onto it once per opening, then just redraw.
+        binding.briefOrbit.show(OrbitGeometry.layout(face.lines.map { it.dueAt }, now, offset), animate = !orbitShown)
+        orbitShown = true
 
         binding.briefSubtitle.text = resources.getQuantityString(
             R.plurals.brief_subtitle, face.contributors, face.contributors, face.total

@@ -80,7 +80,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/widget_header_brand"
                         android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                        android:textStyle="bold"
+                        android:fontFamily="@font/sora_semibold"
                         android:maxLines="1"
                         android:includeFontPadding="false"
                         android:textColor="?android:attr/textColorPrimary" />
@@ -116,6 +116,14 @@
                     android:textColor="@color/band_overdue"
                     android:visibility="gone"
                     android:text="" />
+
+                <!-- The orbit ring: today as a 24-hour circle. The brief's one
+                     signature element; everything else stays quiet. -->
+                <com.adabala.medha.ui.OrbitRingView
+                    android:id="@+id/briefOrbit"
+                    android:layout_width="match_parent"
+                    android:layout_height="232dp"
+                    android:layout_marginTop="8dp" />
 
                 <TextView
                     android:id="@+id/briefSubtitle"

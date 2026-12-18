@@ -115,6 +115,7 @@ EXPECTED_COLLISIONS = {
 # audit_builtin() below enforces this, with EXPECTED_COLLISIONS for the one
 # case where a project name genuinely shadows a Kotlin one.
 BUILTIN = _names("""
+invalidate compareBy
 sin cos tan asin acos atan atan2 sqrt cbrt exp ln log log10 log2 hypot floor ceil sign truncate
 # Ktor extensions on ApplicationCall. Called bare inside this project's own
 # `ApplicationCall.xxx()` helpers, where the receiver is implicit. These were

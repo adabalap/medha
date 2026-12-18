@@ -8,6 +8,7 @@
 .github/workflows/build-sample.yml
 app/src/androidTest/java/com/adabala/medha/data/MedhaDatabaseMigrationTest.kt
 app/src/main/AndroidManifest.xml
+app/src/main/assets/SORA_OFL.txt
 app/src/main/assets/webapp/index.html
 app/src/main/java/com/adabala/medha/BriefActivity.kt
 app/src/main/java/com/adabala/medha/InferenceService.kt
@@ -48,6 +49,7 @@ app/src/main/java/com/adabala/medha/notify/BriefTheme.kt
 app/src/main/java/com/adabala/medha/notify/BriefTriage.kt
 app/src/main/java/com/adabala/medha/notify/BriefWidgets.kt
 app/src/main/java/com/adabala/medha/notify/NotificationHub.kt
+app/src/main/java/com/adabala/medha/notify/OrbitGeometry.kt
 app/src/main/java/com/adabala/medha/notify/WidgetCodes.kt
 app/src/main/java/com/adabala/medha/oai/BackendConstraint.kt
 app/src/main/java/com/adabala/medha/oai/ChatRequestParser.kt
@@ -63,6 +65,7 @@ app/src/main/java/com/adabala/medha/sched/InferenceScheduler.kt
 app/src/main/java/com/adabala/medha/sched/SchedulerConfig.kt
 app/src/main/java/com/adabala/medha/sched/WakeGate.kt
 app/src/main/java/com/adabala/medha/ui/ClientListAdapter.kt
+app/src/main/java/com/adabala/medha/ui/OrbitRingView.kt
 app/src/main/res/drawable/badge_amber.xml
 app/src/main/res/drawable/badge_indigo.xml
 app/src/main/res/drawable/badge_rose.xml
@@ -122,6 +125,8 @@ app/src/main/res/drawable/tile_date.xml
 app/src/main/res/drawable/tile_done.xml
 app/src/main/res/drawable/tile_event.xml
 app/src/main/res/drawable/tile_note.xml
+app/src/main/res/font/sora_regular.ttf
+app/src/main/res/font/sora_semibold.ttf
 app/src/main/res/layout/activity_brief.xml
 app/src/main/res/layout/activity_main.xml
 app/src/main/res/layout/dialog_clients.xml
@@ -167,6 +172,7 @@ docs/RELEASE-v0.22.0.md
 docs/RELEASE-v0.23.0.md
 docs/RELEASE-v0.24.0.md
 docs/RELEASE-v0.24.1.md
+docs/RELEASE-v0.25.0.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md
@@ -238,6 +244,7 @@ tools/tests/MultimodalProbeTest.kt
 tools/tests/NetPolicyTest.kt
 tools/tests/NotificationFilterTest.kt
 tools/tests/NotificationItemTest.kt
+tools/tests/OrbitGeometryTest.kt
 tools/tests/PortProbeTest.kt
 tools/tests/ResampleTest.kt
 tools/tests/SavePolicyTest.kt

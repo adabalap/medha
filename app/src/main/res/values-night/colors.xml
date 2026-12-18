@@ -34,25 +34,25 @@
     <color name="on_indigo_container">#EAE3FB</color>
 
     <!-- See the light variant for why these follow the system theme. -->
-    <color name="brief_widget_bg">#D11C1630</color>
-    <color name="brief_widget_title">#F4F0FF</color>
-    <color name="brief_widget_body">#CFC5EA</color>
-    <color name="brief_widget_meta">#9A8BC8</color>
-    <color name="brief_widget_brand">#B9A9EC</color>
-    <color name="brief_accent">#B9A9EC</color>
-    <color name="brief_accent_wash">#24B9A9EC</color>
-    <color name="brief_accent_hairline">#4DB9A9EC</color>
+    <color name="brief_widget_bg">#E60F1230</color>
+    <color name="brief_widget_title">#ECEBFF</color>
+    <color name="brief_widget_body">#C9C7EA</color>
+    <color name="brief_widget_meta">#A3A1D1</color>
+    <color name="brief_widget_brand">#8B7BFF</color>
+    <color name="brief_accent">#8B7BFF</color>
+    <color name="brief_accent_wash">#248B7BFF</color>
+    <color name="brief_accent_hairline">#4D8B7BFF</color>
 
-    <color name="brief_screen_bg">#14111C</color>
-    <color name="brief_card_bg">#221D2E</color>
-    <color name="brief_headline">#F4F0FF</color>
+    <color name="brief_screen_bg">#0F1230</color>
+    <color name="brief_card_bg">#181C44</color>
+    <color name="brief_headline">#ECEBFF</color>
 
     <!-- Urgency bands, dark. Same three roles, lifted for a dark card. -->
-    <color name="band_overdue">#FF7A5C</color>
+    <color name="band_overdue">#FF9F43</color>
     <color name="band_soon">#FFB657</color>
-    <color name="band_later">#8B7DF7</color>
+    <color name="band_later">#8B7BFF</color>
     <color name="band_none">#6F6793</color>
-    <color name="band_overdue_tint">#26FF7A5C</color>
+    <color name="band_overdue_tint">#26FF9F43</color>
 
     <!-- User-picked accents, dark. -->
     <color name="accent_indigo">#8B7DF7</color>
@@ -62,7 +62,7 @@
 
     <!-- Band washes, dark. Lifted, because a 10% wash vanishes on a dark card. -->
     <color name="band_soon_tint">#26FFB657</color>
-    <color name="band_later_tint">#268B7DF7</color>
+    <color name="band_later_tint">#268B7BFF</color>
     <color name="band_none_tint">#1FFFFFFF</color>
 
     <!-- Kind colours, dark. Lifted ink, stronger wash. -->
@@ -74,8 +74,8 @@
     <color name="kind_event_wash">#2B63D6C4</color>
     <color name="kind_alert">#FF9E7E</color>
     <color name="kind_alert_wash">#2BFF9E7E</color>
-    <color name="kind_done">#74D492</color>
-    <color name="kind_done_wash">#2B74D492</color>
+    <color name="kind_done">#3DD9C5</color>
+    <color name="kind_done_wash">#2B3DD9C5</color>
     <color name="kind_note">#A7B2C4</color>
     <color name="kind_note_wash">#2BA7B2C4</color>
 
@@ -90,4 +90,8 @@
     <color name="dot_working">#F0C048</color>
     <color name="dot_error">#FF8E7E</color>
     <color name="dot_idle">#A7A2C0</color>
+    <!-- Mission control (Dec 2026): night #0F1230, panel #181C44, orbit violet,
+         saffron only for what needs action, ion teal for done. -->
+    <color name="orbit_track">#262B5E</color>
+    <color name="orbit_haze">#A3A1D1</color>
 </resources>
