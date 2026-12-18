@@ -361,6 +361,12 @@ jobs:
           echo "::warning::Gradle failed; retrying once with --refresh-dependencies in case the dependency cache is stale or a repository blipped."
           ./gradlew assembleDebug --stacktrace --no-daemon --refresh-dependencies --info
 
+      # The JVM unit tests under app/src/test (InferenceScheduler: admission,
+      # queue cap, timeouts, and that the wake lock is held only while the
+      # engine works). Lint analysed these but nothing ever ran them.
+      - name: JVM unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build release APK
         if: steps.signing.outputs.available == 'true'
         env:
