@@ -56,7 +56,11 @@ class NotificationHub(private val appContext: Context) {
          * taken somewhere had to put a URL in [text] — where Android does
          * not linkify it, so it was dead characters on the screen.
          */
-        val link: String? = null
+        val link: String? = null,
+        /** The brief item this is about. Adds Done / Snooze buttons that report back (v0.28.0). */
+        val itemId: String? = null,
+        /** The item's due time, so Snooze can pick "an hour" for something due today. */
+        val dueAt: Long? = null
     )
 
     private val manager get() = NotificationManagerCompat.from(appContext)
