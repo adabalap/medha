@@ -61,6 +61,12 @@ kotlinc "$SRC/notify/OrbitGeometry.kt" OrbitGeometryTest.kt \
 java -jar "$WORK/orbit.jar"
 
 echo
+echo "== WidgetLookTest =="
+kotlinc "$SRC/notify/BriefPolicy.kt" "$SRC/notify/OrbitGeometry.kt" "$SRC/notify/WidgetLook.kt" \
+  WidgetLookTest.kt -include-runtime -d "$WORK/look.jar"
+java -jar "$WORK/look.jar"
+
+echo
 echo "== WakeGateTest =="
 kotlinc "$SRC/sched/WakeGate.kt" WakeGateTest.kt \
   -include-runtime -d "$WORK/wake.jar"

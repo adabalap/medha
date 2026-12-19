@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ring as the widget picker shows it, before there is data to draw. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:pathData="M48,14a34,34 0,1 1,0 68a34,34 0,1 1,0 -68"
+        android:strokeColor="@color/mc_track" android:strokeWidth="6" android:fillColor="#00000000" />
+    <path android:pathData="M48,14a34,34 0,0 1,34 34"
+        android:strokeColor="@color/mc_violet" android:strokeWidth="6" android:strokeLineCap="round"
+        android:strokeAlpha="0.6" android:fillColor="#00000000" />
+    <path android:pathData="M82,34a4,4 0,1 1,0 0.1" android:fillColor="@color/mc_violet" />
+    <path android:pathData="M30,78a4,4 0,1 1,0 0.1" android:fillColor="@color/mc_violet" />
+</vector>

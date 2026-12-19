@@ -346,15 +346,6 @@ Licensed under the terms in the project repository.</string>
     <string name="brief_from">from %1$s</string>
 
     <!-- Brief accent picker. -->
-    <string name="theme_title">Brief accent</string>
-    <string name="theme_body">Picks the accent the brief widget draws with. Surfaces and text always follow your system theme, and the overdue and this-week colours never change — a wallpaper should not be able to make an overdue bill look calm.</string>
-    <string name="theme_dynamic">From your wallpaper</string>
-    <string name="theme_indigo">Medha indigo</string>
-    <string name="theme_teal">Teal</string>
-    <string name="theme_rose">Rose</string>
-    <string name="theme_amber">Amber</string>
-    <string name="theme_saved">Brief accent: %1$s</string>
-    <string name="theme_dynamic_note">Needs Android 12 or newer; below that it matches Medha indigo.</string>
 
     <!-- Notification reading. -->
     <string name="notif_listen_title">Read notifications</string>
@@ -427,6 +418,8 @@ Licensed under the terms in the project repository.</string>
     <string name="orbit_left_today">left today</string>
     <string name="orbit_overdue">overdue</string>
     <string name="orbit_clear">all clear today</string>
+    <string name="orbit_clear_short">clear</string>
+    <string name="orbit_desc_short">Today's orbit</string>
     <string name="orbit_later">%1$d later or undated</string>
     <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
 </resources>

@@ -10,7 +10,6 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import com.adabala.medha.connect.MedhaNotificationListener
-import com.adabala.medha.notify.BriefTheme
 import com.adabala.medha.notify.NotificationHub
 import com.adabala.medha.notify.BriefWidgets
 import android.os.Bundle
@@ -212,7 +211,6 @@ class MainActivity : AppCompatActivity() {
 
         // Settings rows. Each one opens the dialog the drawer used to.
         binding.rowBrief.setOnClickListener { openBrief() }
-        binding.rowBriefTheme.setOnClickListener { showBriefThemeDialog() }
         binding.rowNotifListen.setOnClickListener { showNotificationListenDialog() }
         binding.rowNudge.setOnClickListener { showNudgeDialog() }
         binding.rowUndismiss.setOnClickListener { confirmUndismissAll() }
@@ -658,47 +656,6 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(if (on) R.string.nudge_off else R.string.nudge_on) { _, _ ->
                 prefs.edit().putBoolean(NotificationHub.KEY_NUDGE, !on).apply()
                 toast(getString(if (on) R.string.nudge_off else R.string.nudge_on))
-            }
-            .setNegativeButton(R.string.close, null)
-            .show()
-    }
-
-    /**
-     * Picks the accent the brief widget draws with.
-     *
-     * A short list of presets rather than a colour wheel, and that is a
-     * correctness decision rather than a shortcut. The widget is drawn by
-     * the launcher, which resolves resource ids against its own
-     * configuration; that is what makes dark mode work out there. An
-     * arbitrary colour would have to be resolved here in Medha's process and
-     * shipped as an int, baking in this process's idea of light or dark, and
-     * would then be wrong in the other theme with nothing to see until
-     * someone switched. See [BriefTheme].
-     */
-    private fun showBriefThemeDialog() {
-        val themes = BriefTheme.values()
-        val labels = themes.map { getString(it.labelRes) }.toTypedArray()
-        val current = themes.indexOf(BriefTheme.current(this)).takeIf { it >= 0 } ?: 0
-
-        val body = buildString {
-            append(getString(R.string.theme_body))
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                append("\n\n").append(getString(R.string.theme_dynamic_note))
-            }
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.theme_title)
-            .setIcon(R.drawable.ic_tune)
-            .setMessage(body)
-            .setSingleChoiceItems(labels, current) { dialog, which ->
-                prefs.edit().putString(BriefTheme.KEY, themes[which].key).apply()
-                // Redraw now. The widget reads the preference on every
-                // render, so this is the whole of "apply": no service to
-                // nudge, nothing to restart.
-                BriefWidgets.refresh(applicationContext)
-                toast(getString(R.string.theme_saved, labels[which]))
-                dialog.dismiss()
             }
             .setNegativeButton(R.string.close, null)
             .show()

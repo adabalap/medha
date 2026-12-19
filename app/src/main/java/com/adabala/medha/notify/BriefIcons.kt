@@ -54,20 +54,6 @@ object BriefIcons {
         null -> R.drawable.pill_none
     }
 
-    /**
-     * The old hairline bar, still used by the band HEADINGS on the full
-     * brief screen, where a single coloured rule introduces a group. Rows no
-     * longer use it. [BriefTheme] still moves the `later` one, because at
-     * heading size it is chrome again.
-     */
-    fun bar(band: BriefPolicy.Band?, theme: BriefTheme = BriefTheme.DYNAMIC): Int =
-        when (band) {
-            BriefPolicy.Band.OVERDUE -> R.drawable.bar_overdue
-            BriefPolicy.Band.SOON -> R.drawable.bar_soon
-            BriefPolicy.Band.LATER -> theme.laterBar
-            null -> R.drawable.bar_none
-        }
-
     fun label(band: BriefPolicy.Band?): Int = when (band) {
         BriefPolicy.Band.OVERDUE -> R.string.band_overdue
         BriefPolicy.Band.SOON -> R.string.band_soon

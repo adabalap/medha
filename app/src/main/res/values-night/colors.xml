@@ -35,10 +35,6 @@
 
     <!-- See the light variant for why these follow the system theme. -->
     <color name="brief_widget_bg">#E60F1230</color>
-    <color name="brief_widget_title">#ECEBFF</color>
-    <color name="brief_widget_body">#C9C7EA</color>
-    <color name="brief_widget_meta">#A3A1D1</color>
-    <color name="brief_widget_brand">#8B7BFF</color>
     <color name="brief_accent">#8B7BFF</color>
     <color name="brief_accent_wash">#248B7BFF</color>
     <color name="brief_accent_hairline">#4D8B7BFF</color>

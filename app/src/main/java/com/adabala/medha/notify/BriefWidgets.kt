@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.adabala.medha.BriefActivity
 import com.adabala.medha.R
 
@@ -65,6 +66,24 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
      * does not contain is an error at update time, not a no-op.
      */
     protected open val foldId: Int? = R.id.widgetFold
+
+    /** The ring's drawn size; matches widgetOrbit in this size's layout. */
+    protected abstract val orbitDp: Int
+
+    private fun kindColor(kind: String): Int = when (kind) {
+        "bill" -> R.color.mc_kind_bill
+        "date" -> R.color.mc_violet_soft
+        "event" -> R.color.mc_kind_event
+        "alert" -> R.color.mc_kind_alert
+        "done" -> R.color.mc_kind_done
+        else -> R.color.mc_haze
+    }
+
+    private fun bandColor(band: BriefPolicy.Band?): Int = when (band) {
+        BriefPolicy.Band.OVERDUE -> R.color.mc_saffron
+        BriefPolicy.Band.SOON -> R.color.mc_violet
+        else -> R.color.mc_haze
+    }
 
     protected class Slot(
         val row: Int,
@@ -136,7 +155,12 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         // Read per render, like the offset: a preference changed while the
         // widget sits on the home screen has to reach it on the next redraw,
         // and there is no instance of this class for a cache to live on.
-        val theme = BriefTheme.current(context)
+        // Mission control (v0.26.0): one ring for every instance of this
+        // size, drawn once. It counts the whole agenda, not the rows that fit.
+        val ring = WidgetOrbit.render(
+            context, OrbitGeometry.layout(WidgetLook.ringDues(agenda), now, offset), orbitDp
+        )
+        val color = { id: Int -> ContextCompat.getColor(context, id) }
 
         for (id in ids) {
             val v = RemoteViews(context.packageName, layout)
@@ -150,7 +174,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                 R.id.widgetRoot, briefIntent(context, WidgetCodes.root(id), flags)
             )
 
-            v.setImageViewResource(R.id.widgetBadge, theme.badge)
+            v.setImageViewBitmap(R.id.widgetOrbit, ring)
 
             v.setTextViewText(
                 R.id.widgetOverdue,
@@ -199,17 +223,22 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                             if (face.contributors > 1) "${line.mark} · ${line.clientId}"
                             else line.mark
                         )
-                        // setImageViewResource, NOT a tint. It marshals a
-                        // resource id, so the LAUNCHER resolves the drawable
-                        // and the @color inside it against its own
-                        // configuration — which is what makes values-night
-                        // and the Material You palette in values-v31 work
-                        // out here. Any call that takes a resolved colour int
-                        // would bake in Medha's configuration instead and be
-                        // wrong in one of the two themes, invisibly.
-                        v.setImageViewResource(slot.tile, BriefIcons.tile(line.kind))
-                        v.setImageViewResource(slot.pill, BriefIcons.pill(line.band))
+                        // Resolved colours are safe HERE, unlike the old
+                        // themed widget: the mc_* palette has no night
+                        // variant, so Medha and the launcher resolve the
+                        // same ints. See colors_mc.xml.
+                        val kc = color(kindColor(WidgetLook.kind(line.kind)))
+                        v.setInt(slot.tile, "setColorFilter", kc)
+                        v.setInt(slot.tile, "setImageAlpha", WidgetLook.TILE_ALPHA)
                         v.setImageViewResource(slot.icon, BriefIcons.icon(line.kind))
+                        v.setInt(slot.icon, "setColorFilter", kc)
+                        val bc = color(bandColor(line.band))
+                        v.setInt(slot.pill, "setColorFilter", bc)
+                        v.setInt(slot.pill, "setImageAlpha", WidgetLook.chipAlpha(line.band))
+                        v.setTextColor(
+                            slot.mark,
+                            if (line.band == BriefPolicy.Band.OVERDUE) bc else color(R.color.mc_violet_soft)
+                        )
 
                         // The row opens the thing the row is ABOUT.
                         //
@@ -297,6 +326,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
  */
 class MedhaWidgetProvider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x2
+    override val orbitDp = 86
     override val slots = listOf(
         Slot(R.id.widgetRow1, R.id.widgetTile1, R.id.widgetIcon1,
             R.id.widgetTitle1, R.id.widgetText1, R.id.widgetPill1, R.id.widgetMark1),
@@ -310,6 +340,7 @@ class MedhaWidgetProvider : BriefWidgetProvider() {
 /** 2x2 — the next thing, and nothing else. No footer: there is no room. */
 class MedhaWidget2x2Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_2x2
+    override val orbitDp = 62
     override val foldId: Int? = null
     override val slots = listOf(
         Slot(R.id.widgetRow1, R.id.widgetTile1, R.id.widgetIcon1,
@@ -320,6 +351,7 @@ class MedhaWidget2x2Provider : BriefWidgetProvider() {
 /** 4x4 — the horizon. */
 class MedhaWidget4x4Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x4
+    override val orbitDp = 104
     // Count comes from BriefRender, not a literal: the layout, the
     // capacity and this list are three statements of one number, and
     // check_widget_wiring.py compares all three.
