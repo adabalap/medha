@@ -18,6 +18,7 @@ app/src/main/java/com/adabala/medha/MainActivity.kt
 app/src/main/java/com/adabala/medha/MedhaApplication.kt
 app/src/main/java/com/adabala/medha/MemoryRepository.kt
 app/src/main/java/com/adabala/medha/SystemInfo.kt
+app/src/main/java/com/adabala/medha/WidgetThemeActivity.kt
 app/src/main/java/com/adabala/medha/audio/Resample.kt
 app/src/main/java/com/adabala/medha/audio/Wav.kt
 app/src/main/java/com/adabala/medha/auth/AccessRequestActivity.kt
@@ -54,6 +55,7 @@ app/src/main/java/com/adabala/medha/notify/OrbitGeometry.kt
 app/src/main/java/com/adabala/medha/notify/WidgetCodes.kt
 app/src/main/java/com/adabala/medha/notify/WidgetLook.kt
 app/src/main/java/com/adabala/medha/notify/WidgetOrbit.kt
+app/src/main/java/com/adabala/medha/notify/WidgetThemePicker.kt
 app/src/main/java/com/adabala/medha/oai/BackendConstraint.kt
 app/src/main/java/com/adabala/medha/oai/ChatRequestParser.kt
 app/src/main/java/com/adabala/medha/oai/EngineFailure.kt
@@ -174,6 +176,7 @@ docs/RELEASE-v0.25.0.md
 docs/RELEASE-v0.26.0.md
 docs/RELEASE-v0.26.1.md
 docs/RELEASE-v0.27.0.md
+docs/RELEASE-v0.27.1.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md

@@ -17,6 +17,10 @@
   pre-31 fallback and is the app mark, because a stale PNG of a widget is
   worse than no picture of it.
 
+  configure + widgetFeatures: long-press the widget, tap the pencil, pick a
+  theme (WidgetThemeActivity). configuration_optional keeps it from opening
+  when the widget is placed on Android 12+.
+
   updatePeriodMillis is 0: the brief is pushed by apps through Medha and
   redrawn on demand, so there is nothing to poll for and no reason to wake
   the phone on a timer.
@@ -34,4 +38,6 @@
     android:previewLayout="@layout/widget_brief_4x2"
     android:previewImage="@drawable/ic_medha_mark"
     android:description="@string/widget_desc_4x2"
+    android:configure="com.adabala.medha.WidgetThemeActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:initialLayout="@layout/widget_brief_4x2" />

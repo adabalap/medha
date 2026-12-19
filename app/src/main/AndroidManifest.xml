@@ -83,6 +83,19 @@
             android:label="@string/brief_title"
             android:launchMode="singleTop" />
 
+        <!-- The brief widget's Customise: long-press the widget, tap the pencil. -->
+        <activity
+            android:name=".WidgetThemeActivity"
+            android:theme="@style/Theme.Medha.Transparent"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/widget_theme_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".auth.AccessRequestActivity"
             android:exported="true"
