@@ -150,26 +150,4 @@
     <!-- Orbit ring (brief, Mission control direction). -->
     <color name="orbit_track">#E4E1F7</color>
     <color name="orbit_haze">#6E6A99</color>
-
-    <!--
-      Mission control widget palette. NO values-night copy, on purpose: the
-      widget is a night panel in both themes, so these resolve to the same ints
-      in Medha's process and the launcher's, and BriefWidgets may tint with
-      resolved colours (setColorFilter / setTextColor) without the light/dark
-      bake-in BriefTheme warns about. Saffron means overdue and nothing else.
-    -->
-    <color name="mc_panel_top">#F20F1230</color>
-    <color name="mc_panel_bottom">#F2171B45</color>
-    <color name="mc_edge">#332E3577</color>
-    <color name="mc_track">#2A2F66</color>
-    <color name="mc_text">#F1F0FF</color>
-    <color name="mc_haze">#A3A1D1</color>
-    <color name="mc_dim">#7774A6</color>
-    <color name="mc_violet">#8B7BFF</color>
-    <color name="mc_violet_soft">#B9AEFF</color>
-    <color name="mc_saffron">#FF9F43</color>
-    <color name="mc_kind_bill">#FFD166</color>
-    <color name="mc_kind_event">#5AC8FA</color>
-    <color name="mc_kind_alert">#FF6B8A</color>
-    <color name="mc_kind_done">#3DD9C5</color>
 </resources>

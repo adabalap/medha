@@ -104,11 +104,6 @@ app/src/main/res/drawable/ic_stat_medha.xml
 app/src/main/res/drawable/ic_stop.xml
 app/src/main/res/drawable/ic_thermal.xml
 app/src/main/res/drawable/ic_tune.xml
-app/src/main/res/drawable/mc_chip.xml
-app/src/main/res/drawable/mc_orbit_preview.xml
-app/src/main/res/drawable/mc_overdue_chip.xml
-app/src/main/res/drawable/mc_panel.xml
-app/src/main/res/drawable/mc_tile.xml
 app/src/main/res/drawable/pill_later.xml
 app/src/main/res/drawable/pill_none.xml
 app/src/main/res/drawable/pill_overdue.xml
@@ -119,6 +114,15 @@ app/src/main/res/drawable/tile_date.xml
 app/src/main/res/drawable/tile_done.xml
 app/src/main/res/drawable/tile_event.xml
 app/src/main/res/drawable/tile_note.xml
+app/src/main/res/drawable/wp_bubble.xml
+app/src/main/res/drawable/wp_chip.xml
+app/src/main/res/drawable/wp_hero_preview.xml
+app/src/main/res/drawable/wp_panel_bubblegum.xml
+app/src/main/res/drawable/wp_panel_chrome.xml
+app/src/main/res/drawable/wp_panel_matcha.xml
+app/src/main/res/drawable/wp_panel_midnight.xml
+app/src/main/res/drawable/wp_panel_sunset.xml
+app/src/main/res/drawable/wp_sticker.xml
 app/src/main/res/font/sora_regular.ttf
 app/src/main/res/font/sora_semibold.ttf
 app/src/main/res/layout/activity_brief.xml
@@ -169,6 +173,7 @@ docs/RELEASE-v0.24.1.md
 docs/RELEASE-v0.25.0.md
 docs/RELEASE-v0.26.0.md
 docs/RELEASE-v0.26.1.md
+docs/RELEASE-v0.27.0.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md

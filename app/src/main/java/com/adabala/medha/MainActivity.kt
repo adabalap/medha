@@ -12,6 +12,7 @@ import android.os.Build
 import com.adabala.medha.connect.MedhaNotificationListener
 import com.adabala.medha.notify.NotificationHub
 import com.adabala.medha.notify.BriefWidgets
+import com.adabala.medha.notify.WidgetLook
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -211,6 +212,7 @@ class MainActivity : AppCompatActivity() {
 
         // Settings rows. Each one opens the dialog the drawer used to.
         binding.rowBrief.setOnClickListener { openBrief() }
+        binding.rowWidgetTheme.setOnClickListener { showWidgetThemeDialog() }
         binding.rowNotifListen.setOnClickListener { showNotificationListenDialog() }
         binding.rowNudge.setOnClickListener { showNudgeDialog() }
         binding.rowUndismiss.setOnClickListener { confirmUndismissAll() }
@@ -656,6 +658,37 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(if (on) R.string.nudge_off else R.string.nudge_on) { _, _ ->
                 prefs.edit().putBoolean(NotificationHub.KEY_NUDGE, !on).apply()
                 toast(getString(if (on) R.string.nudge_off else R.string.nudge_on))
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    /**
+     * The home-screen widget's theme. Five fixed palettes (WidgetLook.THEMES),
+     * each checked for contrast by WidgetLookTest; overdue keeps its own hot
+     * colour in every one. Applies at once: the widget reads the preference
+     * on every render.
+     */
+    private fun showWidgetThemeDialog() {
+        val themes = WidgetLook.THEMES
+        val labels = themes.map {
+            getString(when (it.key) {
+                "bubblegum" -> R.string.widget_theme_bubblegum
+                "matcha" -> R.string.widget_theme_matcha
+                "sunset" -> R.string.widget_theme_sunset
+                "chrome" -> R.string.widget_theme_chrome
+                else -> R.string.widget_theme_midnight
+            })
+        }.toTypedArray()
+        val current = themes.indexOf(WidgetLook.theme(prefs.getString(WidgetLook.THEME_KEY, null)))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.widget_theme_title)
+            .setIcon(R.drawable.ic_tune)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                prefs.edit().putString(WidgetLook.THEME_KEY, themes[which].key).apply()
+                BriefWidgets.refresh(applicationContext)
+                toast(getString(R.string.widget_theme_saved, labels[which]))
+                dialog.dismiss()
             }
             .setNegativeButton(R.string.close, null)
             .show()

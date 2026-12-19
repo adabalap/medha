@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hero tile as the widget picker shows it, before there is data (Midnight). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="104dp" android:height="104dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M28,2h44a26,26 0,0 1,26 26v44a26,26 0,0 1,-26 26h-44a26,26 0,0 1,-26 -26v-44a26,26 0,0 1,26 -26z"
+        android:fillColor="#14FFFFFF" />
+    <path android:pathData="M50,16a34,34 0,1 1,0 68a34,34 0,1 1,0 -68"
+        android:strokeColor="#2C3170" android:strokeWidth="6.5" android:fillColor="#00000000" />
+    <path android:pathData="M50,16a34,34 0,1 1,-32.3 44.5"
+        android:strokeColor="#9D8CFF" android:strokeWidth="6.5" android:strokeLineCap="round"
+        android:strokeAlpha="0.75" android:fillColor="#00000000" />
+</vector>

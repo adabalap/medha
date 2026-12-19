@@ -422,4 +422,16 @@ Licensed under the terms in the project repository.</string>
     <string name="orbit_desc_short">Today\'s orbit</string>
     <string name="orbit_later">%1$d later or undated</string>
     <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
+    <!-- Widget (v0.27.0): the status line, worst news first, and the theme picker. -->
+    <string name="vibe_overdue">%1$d overdue, knock it out ⚡</string>
+    <string name="vibe_today">%1$d left today, you got this</string>
+    <string name="vibe_clear_later">today\'s clear ✨ %1$d coming up</string>
+    <string name="vibe_empty">all clear. go touch grass 🌿</string>
+    <string name="widget_theme_title">Widget theme</string>
+    <string name="widget_theme_saved">Widget theme: %1$s</string>
+    <string name="widget_theme_midnight">Midnight 🌌</string>
+    <string name="widget_theme_bubblegum">Bubblegum 🫧</string>
+    <string name="widget_theme_matcha">Matcha 🍵</string>
+    <string name="widget_theme_sunset">Sunset 🌅</string>
+    <string name="widget_theme_chrome">Chrome 🪩</string>
 </resources>

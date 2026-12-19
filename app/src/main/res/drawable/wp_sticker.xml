@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- White on purpose: BriefWidgets tints it per kind and sets its alpha. -->
+<!-- White on purpose: BriefWidgets tints it to the item's kind colour. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
     <solid android:color="#FFFFFFFF" />
 </shape>

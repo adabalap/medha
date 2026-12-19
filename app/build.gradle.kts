@@ -42,12 +42,27 @@ android {
         applicationId = "com.adabala.medha"
         minSdk = 27
         targetSdk = 34
-        versionCode = 59
-        versionName = "0.26.1"
+        versionCode = 60
+        versionName = "0.27.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
+        // ONE debug key for every build, committed on purpose.
+        //
+        // Without this each CI runner generated a fresh ~/.android/debug.keystore,
+        // so every APK was signed by a different key. Android refuses an update
+        // whose signature differs, so each sideload meant uninstall-then-install,
+        // which wiped Medha's data: every client token (the agent then gets 401
+        // and the brief stops), the stored brief, and notification permission.
+        // A debug key protects nothing (the APK says -debug and is debuggable),
+        // so committing it costs nothing and makes updates install in place.
+        getByName("debug") {
+            storeFile = file("medha-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(keystorePath!!)
