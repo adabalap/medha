@@ -39,7 +39,13 @@ object NotifyLedger {
     /** Posting or cancelling again ends what a swipe said about it. */
     fun forget(swipes: List<String>, key: String): List<String> = swipes.filter { it != key }
 
-    data class Report(val showing: List<String>, val swiped: List<String>, val gone: List<String>)
+    data class Report(
+        val showing: List<String>,
+        val swiped: List<String>,
+        val gone: List<String>,
+        /** Held by Medha for later (v0.28.0); showing includes these too. */
+        val scheduled: List<String> = emptyList()
+    )
 
     /**
      * [isShowing] answers for one id (Medha maps it to the platform's

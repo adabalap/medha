@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Set scheduled brief alerts again after a restart (they do not survive one). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Alerts on the minute where the phone allows it; inexact otherwise. Never asked for. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -145,6 +149,26 @@
              redraw in the new design instead of disappearing.
              =============================================================== -->
         <!-- 4x2 — the default. -->
+        <!--
+          The brief's lifecycle (v0.28.0, notify/BriefLife.kt): alerts at their
+          time, the redraw when the brief goes stale, and setting both again
+          after a restart or an update (each clears every alarm). Exported only
+          for the two system broadcasts, which nothing but the system can send.
+        -->
+        <receiver
+            android:name=".notify.AlertReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Done / Snooze from a notification or a widget row. -->
+        <receiver
+            android:name=".notify.BriefActionReceiver"
+            android:exported="false" />
+
         <!-- Client notification swipes; see notify/NotifyLedger.kt. -->
         <receiver
             android:name=".notify.NotifySwipeReceiver"

@@ -73,6 +73,12 @@ kotlinc "$SRC/notify/NotifyLedger.kt" NotifyLedgerTest.kt \
 java -jar "$WORK/ledger.jar"
 
 echo
+echo "== BriefLifecycleTest =="
+kotlinc "$SRC/notify/BriefPolicy.kt" "$SRC/notify/BriefLiveness.kt" "$SRC/notify/AlertPlan.kt" "$SRC/notify/BriefVerbs.kt" \
+  BriefLifecycleTest.kt -include-runtime -d "$WORK/life.jar"
+java -jar "$WORK/life.jar"
+
+echo
 echo "== WakeGateTest =="
 kotlinc "$SRC/sched/WakeGate.kt" WakeGateTest.kt \
   -include-runtime -d "$WORK/wake.jar"

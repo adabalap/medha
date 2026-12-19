@@ -104,6 +104,7 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
         createStore(db)
         createCaptures(db)
         createSaves(db)
+        createBriefLifecycle(db)
     }
 
     /**
@@ -151,6 +152,41 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
      * `truncated` records that the text was cut, so the agent can say so
      * instead of presenting part of a notification as the whole of it.
      */
+    /**
+     * v8: scheduled alerts and the person's verbs on brief items. See
+     * notify/AlertPlan.kt and notify/BriefVerbs.kt for why each exists.
+     */
+    private fun createBriefLifecycle(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS alerts(
+                clientId TEXT NOT NULL,
+                id TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY(clientId, id)
+            )
+            """.trimIndent()
+        )
+        // One row per item: a later verb replaces an earlier one (snooze,
+        // then done), and REPLACE gives it a new id, so the owner's cursor
+        // still sees it.
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS brief_actions(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                at INTEGER NOT NULL,
+                clientId TEXT NOT NULL,
+                itemId TEXT NOT NULL,
+                verb TEXT NOT NULL,
+                until INTEGER,
+                origin TEXT NOT NULL,
+                UNIQUE(clientId, itemId) ON CONFLICT REPLACE
+            )
+            """.trimIndent()
+        )
+    }
+
     private fun createSaves(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -187,6 +223,7 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
         // Additive migrations only. Never drop user memory.
+        if (oldV < 8) createBriefLifecycle(db)
         if (oldV < 6) {
             createSaves(db)          // already carries v7's columns
         } else if (oldV < 7) {
@@ -843,6 +880,78 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
         return out
     }
 
+    // ------------------------------------------------------- alerts (v8)
+
+    data class Alert(val clientId: String, val id: String, val at: Long, val payload: String)
+
+    fun alertPut(clientId: String, id: String, at: Long, payload: String) {
+        writableDatabase.insertWithOnConflict("alerts", null, ContentValues().apply {
+            put("clientId", clientId); put("id", id); put("at", at); put("payload", payload)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+        // Bounded: the oldest-due go first; their clients post them again.
+        writableDatabase.execSQL(
+            "DELETE FROM alerts WHERE rowid IN (SELECT rowid FROM alerts ORDER BY at DESC LIMIT -1 OFFSET ?)",
+            arrayOf<Any>(com.adabala.medha.notify.AlertPlan.MAX_PENDING)
+        )
+    }
+
+    fun alertDelete(clientId: String, id: String): Boolean =
+        writableDatabase.delete("alerts", "clientId=? AND id=?", arrayOf(clientId, id)) > 0
+
+    fun alertsAll(): List<Alert> =
+        readableDatabase.rawQuery("SELECT clientId, id, at, payload FROM alerts ORDER BY at", null).use { c ->
+            buildList { while (c.moveToNext()) add(Alert(c.getString(0), c.getString(1), c.getLong(2), c.getString(3))) }
+        }
+
+    fun alertsFor(clientId: String): Set<String> =
+        readableDatabase.rawQuery("SELECT id FROM alerts WHERE clientId=?", arrayOf(clientId)).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        }
+
+    // ------------------------------------------------- brief actions (v8)
+
+    data class Action(
+        val id: Long, val at: Long, val clientId: String, val itemId: String,
+        val verb: String, val until: Long?, val origin: String
+    )
+
+    fun actionAdd(at: Long, clientId: String, itemId: String, verb: String, until: Long?, origin: String): Long =
+        writableDatabase.insert("brief_actions", null, ContentValues().apply {
+            put("at", at); put("clientId", clientId); put("itemId", itemId)
+            put("verb", verb); if (until != null) put("until", until) else putNull("until"); put("origin", origin)
+        })
+
+    private fun readActions(where: String, args: Array<String>, limit: Int): List<Action> =
+        readableDatabase.rawQuery(
+            "SELECT id, at, clientId, itemId, verb, until, origin FROM brief_actions WHERE $where ORDER BY id ASC LIMIT $limit",
+            args
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Action(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getString(4),
+                        if (c.isNull(5)) null else c.getLong(5), c.getString(6))
+                )
+            }
+        }
+
+    /** This client's waiting actions after [since], oldest first. */
+    fun actionsSince(clientId: String, since: Long, limit: Int): List<Action> =
+        readActions("clientId=? AND id>?", arrayOf(clientId, since.toString()), limit.coerceIn(1, 200))
+
+    /** Every waiting action, for drawing: hide what was acted on until the owner acks. */
+    fun actionsPending(): List<Action> = readActions("1=1", emptyArray(), 1000)
+
+    /** Drops this client's actions up to and including [through], once it has applied them. */
+    fun actionsAck(clientId: String, through: Long): Int =
+        writableDatabase.delete("brief_actions", "clientId=? AND id<=?", arrayOf(clientId, through.toString()))
+
+    fun actionsPrune(before: Long): Int =
+        writableDatabase.delete("brief_actions", "at < ?", arrayOf(before.toString()))
+
+    fun actionsHead(clientId: String): Long =
+        readableDatabase.rawQuery("SELECT COALESCE(MAX(id),0) FROM brief_actions WHERE clientId=?", arrayOf(clientId))
+            .use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+
     private fun simpleCount(table: String): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM $table", null)
             .use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
@@ -887,7 +996,7 @@ class MedhaDatabase private constructor(context: Context, dbName: String) :
 
     companion object {
         private const val DB_NAME = "medha.db"
-        private const val DB_VERSION = 7
+        private const val DB_VERSION = 8
 
         /** Hard cap on rows pulled into memory by any single fallback scan. */
         const val MAX_SCAN = 2000

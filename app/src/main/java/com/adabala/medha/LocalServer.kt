@@ -24,6 +24,10 @@ import com.adabala.medha.notify.BriefPolicy
 import com.adabala.medha.notify.BriefTriage
 import com.adabala.medha.notify.NotificationHub
 import com.adabala.medha.notify.NotifyLedger
+import com.adabala.medha.notify.BriefLiveness
+import com.adabala.medha.notify.BriefLife
+import com.adabala.medha.notify.AlertPlan
+import com.adabala.medha.notify.BriefWidgets
 import com.adabala.medha.sched.InferenceScheduler
 import com.adabala.medha.rag.Embedder
 import com.adabala.medha.rag.NoEmbedder
@@ -180,8 +184,21 @@ data class NotifyRequest(
      * the notification still posts** — losing the tap target is a smaller
      * failure than losing the alert. The response says which happened.
      */
-    val link: String? = null
+    val link: String? = null,
+    /**
+     * v0.28.0: when to show it, epoch ms. Absent or within a minute: now.
+     * Later: Medha keeps it and shows it then, even if the client is asleep.
+     */
+    val at: Long? = null,
+    /** v0.28.0: the brief item this is about; adds Done / Snooze buttons. */
+    val itemId: String? = null,
+    /** v0.28.0: the item's due time, so Snooze can choose "an hour". */
+    val dueAt: Long? = null
 )
+
+/** v0.28.0: POST /widget/heartbeat. */
+@Serializable
+data class HeartbeatRequest(val everySeconds: Long? = null)
 
 @Serializable
 data class WidgetItem(
@@ -1705,17 +1722,33 @@ class LocalServer(
                         return@post call.badRequest("text exceeds $MAX_NOTIFY_TEXT characters")
                     }
                     val link = BriefJson.safeLinkOrNull(req.link)
-                    val ok = notifier.post(
-                        NotificationHub.Request(
-                            id = req.id, title = req.title, text = req.text,
-                            ongoing = req.ongoing,
-                            progressCurrent = req.progressCurrent, progressMax = req.progressMax,
-                            silent = req.silent, clientId = client.id,
-                            link = link
-                        )
+                    val hubReq = NotificationHub.Request(
+                        id = req.id, title = req.title, text = req.text,
+                        ongoing = req.ongoing,
+                        progressCurrent = req.progressCurrent, progressMax = req.progressMax,
+                        silent = req.silent, clientId = client.id,
+                        link = link,
+                        itemId = BriefIntake.idOrNull(req.itemId),
+                        dueAt = BriefIntake.dueAtOrNull(req.dueAt)
                     )
+                    val nowMs = System.currentTimeMillis()
+                    val decision = if (req.ongoing) AlertPlan.Decision.NOW else AlertPlan.decide(req.at, nowMs)
+                    if (decision == AlertPlan.Decision.TOO_FAR) {
+                        return@post call.badRequest("'at' is more than 8 days ahead; post it nearer the time")
+                    }
+                    // A post for an id supersedes whatever was scheduled under it.
+                    runCatching { db.alertDelete(client.id, req.id) }
+                    val ok = if (decision == AlertPlan.Decision.LATER) {
+                        runCatching { db.alertPut(client.id, req.id, req.at!!, BriefLife.payloadOf(hubReq)) }
+                        BriefLife.reschedule(appContext)
+                        false
+                    } else notifier.post(hubReq)
                     call.respondJson(buildJsonObject {
                         put("posted", ok)
+                        if (decision == AlertPlan.Decision.LATER) {
+                            put("scheduled", true)
+                            put("at", req.at!!)
+                        }
                         put("id", req.id)
                         // Which tap target the notification actually got.
                         // A client cannot see this from the shade, and a
@@ -1750,13 +1783,74 @@ class LocalServer(
                         putJsonArray("showing") { r.showing.forEach { add(it) } }
                         putJsonArray("swiped") { r.swiped.forEach { add(it) } }
                         putJsonArray("gone") { r.gone.forEach { add(it) } }
+                        putJsonArray("scheduled") { r.scheduled.forEach { add(it) } }
                     })
                 }
 
                 delete("/notify/{id}") {
                     val client = call.requireCap(ClientRegistry.Cap.NOTIFY) ?: return@delete
-                    notifier.cancel(client.id, call.parameters["id"].orEmpty())
+                    val nid = call.parameters["id"].orEmpty()
+                    notifier.cancel(client.id, nid)
+                    if (runCatching { db.alertDelete(client.id, nid) }.getOrDefault(false)) BriefLife.reschedule(appContext)
                     call.respondJson(buildJsonObject { put("cancelled", true) })
+                }
+
+                // ------------------------- brief lifecycle (v0.28.0) -------------------------
+                //
+                // Heartbeat: "I am alive, and here is how often I will say so".
+                // A client that beats is judged on it -- silent for three
+                // intervals and the brief shows as stale instead of "all
+                // clear". See notify/BriefLiveness.kt.
+                post("/widget/heartbeat") {
+                    val client = call.requireCap(ClientRegistry.Cap.NOTIFY) ?: return@post
+                    val body = runCatching { call.receive<HeartbeatRequest>() }.getOrDefault(HeartbeatRequest())
+                    val every = BriefLiveness.everyMs(body.everySeconds)
+                    BriefLife.beat(appContext, client.id, every)
+                    call.respondJson(buildJsonObject {
+                        put("ok", true)
+                        put("everySeconds", every / 1000)
+                        put("staleAfterSeconds", (BriefLiveness.staleAt(BriefLiveness.Beat(client.id, 0, every))) / 1000)
+                    })
+                }
+
+                // The person's verbs on THIS client's items, oldest first.
+                // Apply them where the item lives, post the new brief, then
+                // ack: until the ack Medha hides the item, after it the
+                // client's brief is the only word. See notify/BriefVerbs.kt.
+                get("/brief/actions") {
+                    val client = call.requireCap(ClientRegistry.Cap.NOTIFY) ?: return@get
+                    val q = call.request.queryParameters
+                    val since = (q["since"]?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
+                    val limit = (q["limit"]?.toIntOrNull() ?: 100).coerceIn(1, 200)
+                    val rows = db.actionsSince(client.id, since, limit)
+                    val head = db.actionsHead(client.id)
+                    call.respondJson(buildJsonObject {
+                        putJsonArray("items") {
+                            rows.forEach { a ->
+                                addJsonObject {
+                                    put("seq", a.id)
+                                    put("at", a.at)
+                                    put("id", a.itemId)
+                                    put("verb", a.verb)
+                                    a.until?.let { put("until", it) }
+                                    put("origin", a.origin)
+                                }
+                            }
+                        }
+                        put("cursor", rows.lastOrNull()?.id ?: since)
+                        put("head", head)
+                    })
+                }
+
+                post("/brief/actions/ack") {
+                    val client = call.requireCap(ClientRegistry.Cap.NOTIFY) ?: return@post
+                    val through = call.request.queryParameters["through"]?.toLongOrNull()
+                    if (through == null || through < 0) {
+                        return@post call.badRequest("'through' must be a non-negative seq")
+                    }
+                    val n = db.actionsAck(client.id, through)
+                    if (n > 0) BriefWidgets.refresh(appContext)
+                    call.respondJson(buildJsonObject { put("acked", n) })
                 }
 
                 // ------------------------------- the brief -------------------------------
@@ -1860,6 +1954,7 @@ class LocalServer(
                             )
                         }
                     }
+                    BriefLife.touch(appContext, client.id)
                     val stored = notifier.setBrief(
                         clientId = client.id,
                         items = mapped,

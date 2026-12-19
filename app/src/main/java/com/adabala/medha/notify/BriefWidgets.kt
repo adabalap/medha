@@ -129,9 +129,14 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         // redraw should not construct one -- so the filter has to be applied
         // on both reads or a dismissal would work on the screen and not on
         // the home screen, which is the surface it was performed from.
-        val sections = BriefDismiss.apply(
-            if (raw == null) emptyList() else BriefJson.parse(raw, now),
-            NotificationHub.dismissals(context),
+        val sections = BriefVerbs.apply(
+            BriefDismiss.apply(
+                if (raw == null) emptyList() else BriefJson.parse(raw, now),
+                NotificationHub.dismissals(context),
+                now
+            ),
+            // Taps waiting for their owner hide (or promote) the item now.
+            BriefLife.pending(context, now),
             now
         )
         // Read per render, not cached: the offset changes under DST and when

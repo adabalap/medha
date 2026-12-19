@@ -1,6 +1,7 @@
 package com.adabala.medha.notify
 
 import android.app.Notification
+import com.adabala.medha.data.MedhaDatabase
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -70,6 +71,10 @@ class NotificationHub(private val appContext: Context) {
         "notifications" to areNotificationsEnabled(),
         // GET /notify/active: which posted ids are showing, swiped or gone.
         "notifyActive" to true,
+        // v0.28.0: the brief's lifecycle. See BriefLife.
+        "heartbeat" to true,
+        "scheduledAlerts" to true,
+        "briefActions" to BriefVerbs.ALL,
         "widget" to true,
         // Always false, and it says why. An integrator who reads `false` with
         // no explanation goes looking for the flag they got wrong; this tells
@@ -126,6 +131,30 @@ class NotificationHub(private val appContext: Context) {
             .setOngoing(req.ongoing)
             .setCategory(if (req.ongoing) NotificationCompat.CATEGORY_PROGRESS else NotificationCompat.CATEGORY_STATUS)
 
+        // Tagged with the item, so a tap anywhere (widget, brief screen)
+        // can find and take down this notification too.
+        b.addExtras(android.os.Bundle().apply {
+            putString(BriefLife.EXTRA_CLIENT, req.clientId)
+            putString(BriefLife.EXTRA_NID, req.id)
+            req.itemId?.let { putString(BriefLife.EXTRA_ITEM, it) }
+        })
+        if (req.itemId != null && !req.ongoing) {
+            fun verb(v: String, code: Int): PendingIntent = PendingIntent.getBroadcast(
+                appContext, key * 4 + code,
+                Intent(appContext, BriefActionReceiver::class.java)
+                    .setAction(BriefActionReceiver.ACTION)
+                    .putExtra(BriefActionReceiver.EXTRA_CLIENT, req.clientId)
+                    .putExtra(BriefActionReceiver.EXTRA_ITEM, req.itemId)
+                    .putExtra(BriefActionReceiver.EXTRA_VERB, v)
+                    .putExtra(BriefActionReceiver.EXTRA_DUE, req.dueAt ?: -1L)
+                    .putExtra(BriefActionReceiver.EXTRA_ORIGIN, "notification"),
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            )
+            b.addAction(0, appContext.getString(R.string.brief_act_done), verb(BriefVerbs.DONE, 1))
+            b.addAction(0, appContext.getString(R.string.brief_act_snooze), verb(BriefVerbs.SNOOZE, 2))
+        }
+
         if (req.progressMax > 0) {
             b.setProgress(req.progressMax, req.progressCurrent.coerceIn(0, req.progressMax), false)
         }
@@ -162,7 +191,18 @@ class NotificationHub(private val appContext: Context) {
             (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .activeNotifications.filter { it.tag == null }.map { it.id }.toHashSet()
         }.getOrDefault(emptySet())
-        return NotifyLedger.report(clientId, ids, swipes(appContext)) { stableId(clientId, it) in live }
+        // Scheduled for later counts as held, and so does an item the person
+        // already acted on: neither should be re-posted by the client.
+        val scheduled = runCatching { MedhaDatabase.get(appContext).alertsFor(clientId) }.getOrDefault(emptySet())
+        // (A Done or Snooze tap that took a notification or alert down is
+        // recorded as a swipe by BriefLife.act, so it reports as swiped.)
+        val r = NotifyLedger.report(clientId, ids, swipes(appContext)) { stableId(clientId, it) in live }
+        return NotifyLedger.Report(
+            showing = r.showing + r.gone.filter { it in scheduled },
+            swiped = r.swiped,
+            gone = r.gone.filter { it !in scheduled },
+            scheduled = r.gone.filter { it in scheduled }
+        )
     }
 
     private fun swipeIntent(clientId: String, id: String, code: Int): PendingIntent =
@@ -354,12 +394,16 @@ class NotificationHub(private val appContext: Context) {
      */
     fun brief(): List<BriefPolicy.Section> {
         val now = System.currentTimeMillis()
-        return BriefDismiss.apply(
-            BriefResolve.dedupe(
-                BriefPolicy.prune(readSections(), now),
-                BriefPolicy.deviceOffset(now)
+        return BriefVerbs.apply(
+            BriefDismiss.apply(
+                BriefResolve.dedupe(
+                    BriefPolicy.prune(readSections(), now),
+                    BriefPolicy.deviceOffset(now)
+                ),
+                dismissals(appContext),
+                now
             ),
-            dismissals(appContext),
+            BriefLife.pending(appContext, now),
             now
         )
     }

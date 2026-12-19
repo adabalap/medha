@@ -434,4 +434,7 @@ Licensed under the terms in the project repository.</string>
     <string name="widget_theme_matcha">Matcha 🍵</string>
     <string name="widget_theme_sunset">Sunset 🌅</string>
     <string name="widget_theme_chrome">Chrome 🪩</string>
+    <!-- Brief lifecycle (v0.28.0) -->
+    <string name="brief_act_done">Done</string>
+    <string name="brief_act_snooze">Snooze</string>
 </resources>
