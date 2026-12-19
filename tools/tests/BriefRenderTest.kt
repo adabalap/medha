@@ -36,9 +36,9 @@ fun due(title: String, daysOut: Long?, kind: String? = null) =
 fun main() {
     println("BriefRender — capacities match the layouts")
     eq("2x2 shows one line", BriefRender.ROWS_2X2, 1)
-    eq("4x2 shows three", BriefRender.ROWS_4X2, 3)
-    eq("4x4 shows seven -- what fits a real 4x4, not what fits a board",
-        BriefRender.ROWS_4X4, 7)
+    eq("4x2 shows the next thing (v0.29.0: the headline carries the rest)", BriefRender.ROWS_4X2, 1)
+    eq("4x4 shows six -- what fits under a headline on a real 4x4",
+        BriefRender.ROWS_4X4, 6)
     check("and none exceeds what the store can hold",
         BriefRender.ROWS_4X4 <= BriefPolicy.MAX_SECTIONS * BriefPolicy.MAX_ITEMS_PER_SECTION)
 
@@ -62,8 +62,8 @@ fun main() {
     eq("the header badge counts the whole brief, not the drawn part", small.overdue, 1)
     eq("total is the whole brief", small.total, 5)
 
-    println("\nBriefRender.face — 4x2 names what is below the fold")
-    val mid = BriefRender.face(brief, T, 0L, BriefRender.ROWS_4X2)
+    println("\nBriefRender.face — three slots name what is below the fold")
+    val mid = BriefRender.face(brief, T, 0L, 3)
     eq("three lines", mid.lines.map { it.title }, listOf("bill", "water", "later1"))
     eq("in band order", mid.lines.map { it.band },
         listOf(BriefPolicy.Band.OVERDUE, BriefPolicy.Band.SOON, BriefPolicy.Band.LATER))
@@ -143,7 +143,7 @@ fun main() {
             (1..5).map { due("app$c-$it", 20L + it) }, T + c * 1000L
         )
     }
-    val crowded = BriefRender.face(many, T, 0L, BriefRender.ROWS_4X2)
+    val crowded = BriefRender.face(many, T, 0L, 3)
     eq("forty items are all accounted for", crowded.total, 40)
     eq("and the fold says thirty-seven, not nine",
         crowded.fold, BriefRender.Fold.Clear(37))

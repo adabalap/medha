@@ -412,34 +412,14 @@ Licensed under the terms in the project repository.</string>
     <string name="orbit_clear">all clear today</string>
     <string name="orbit_later">%1$d later or undated</string>
     <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
-    <!-- Widget (v0.28.0): status chip, hero, strip and footer. -->
-    <string name="widget_status_stale">Not up to date</string>
-    <string name="widget_status_overdue">%1$d overdue</string>
-    <string name="widget_status_today">%1$d today</string>
-    <string name="widget_status_clear">All clear</string>
-    <string name="widget_eyebrow_overdue">Overdue</string>
-    <string name="widget_eyebrow_next">Next</string>
-    <string name="widget_eyebrow_coming_up">Coming up</string>
-    <string name="widget_eyebrow_anytime">When you have a minute</string>
-    <string name="widget_eyebrow_preview">Medha brief</string>
-    <string name="widget_title_preview">Your next thing, with Done</string>
-    <string name="widget_meta_preview">Apps using Medha post here</string>
-    <string name="widget_stale_title">No update since %1$s</string>
-    <string name="widget_stale_meta">Items below may be out of date. Is it running?</string>
-    <string name="widget_clear_title">Nothing due</string>
-    <string name="widget_clear_nothing">Nothing waiting either</string>
-    <string name="widget_empty_title">No updates yet</string>
-    <string name="widget_empty_meta">Apps using Medha post here</string>
-    <string name="widget_strip_desc">Today, with what is due and when</string>
+    <!-- Widget (v0.29.0): the headline and sentence come from BriefStory; these are the frame. -->
+    <string name="widget_preview_headline">Free until 4 PM</string>
+    <string name="widget_preview_sub">Then sign the lease at 4 and pick up the parcel by 7.</string>
+    <string name="widget_preview_mark">4 PM</string>
+    <string name="widget_preview_title">Sign the lease</string>
+    <string name="widget_mark_late">Late</string>
+    <string name="widget_mark_waiting">waiting</string>
     <string name="widget_fold_more">+%1$d more</string>
-    <plurals name="widget_clear_review">
-        <item quantity="one">%1$d to review in the brief</item>
-        <item quantity="other">%1$d to review in the brief</item>
-    </plurals>
-    <plurals name="widget_clear_open">
-        <item quantity="one">%1$d open item in the brief</item>
-        <item quantity="other">%1$d open items in the brief</item>
-    </plurals>
     <plurals name="widget_fold_review">
         <item quantity="one">%1$d to review</item>
         <item quantity="other">%1$d to review</item>
@@ -450,6 +430,7 @@ Licensed under the terms in the project repository.</string>
     </plurals>
     <string name="widget_theme_title">Widget theme</string>
     <string name="widget_theme_saved">Widget theme: %1$s</string>
+    <string name="widget_theme_daylight">Daylight (changes with the time of day)</string>
     <string name="widget_theme_wallpaper">Wallpaper (matches your home screen)</string>
     <string name="widget_theme_midnight">Midnight 🌌</string>
     <string name="widget_theme_bubblegum">Bubblegum 🫧</string>

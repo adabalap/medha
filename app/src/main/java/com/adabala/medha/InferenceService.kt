@@ -53,6 +53,8 @@ class InferenceService : Service() {
     override fun onCreate() {
         super.onCreate()
         engine = LlmEngine(applicationContext)
+        // The brief widget may borrow the model, when idle, to word its headline.
+        com.adabala.medha.notify.BriefWording.engine = engine
         registry = ClientRegistry.get(applicationContext)
         notifier = NotificationHub(applicationContext)
         wake = systemWakeGate()
@@ -214,6 +216,7 @@ class InferenceService : Service() {
         loadJob?.cancel()
         server?.stop()
         server = null
+        com.adabala.medha.notify.BriefWording.engine = null
         engine.close()
         runCatching { embedder.close() }
         embedder = NoEmbedder

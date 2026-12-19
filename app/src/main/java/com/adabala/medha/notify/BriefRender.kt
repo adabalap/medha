@@ -48,9 +48,12 @@ object BriefRender {
      * grid squeezes one of these the ROW clips -- which reads as "more
      * below" -- and the footer, which is load-bearing, never does.
      */
+    // v0.29.0: a headline and a sentence now carry the summary, so the 2x2
+    // and 4x2 hold only the next thing (as a pill with Done), and the 4x4
+    // that pill plus five rows.
     const val ROWS_2X2 = 1
-    const val ROWS_4X2 = 3
-    const val ROWS_4X4 = 7
+    const val ROWS_4X2 = 1
+    const val ROWS_4X4 = 6
 
     /**
      * The most rows the store can hold: every section full.

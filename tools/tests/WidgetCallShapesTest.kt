@@ -64,7 +64,7 @@ fun main() {
 
     // ---- BriefWidgetProvider.draw() -------------------------------------
     val offset: Long = BriefPolicy.deviceOffset(now)
-    val face = BriefRender.face(sections, now, offset, BriefRender.ROWS_4X2)
+    val face = BriefRender.face(sections, now, offset, 3)   // three slots: the shapes under test, not a layout
 
     eq("face() fills the 4x2 capacity", face.lines.size, 3)
     val line = face.lines[0]

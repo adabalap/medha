@@ -62,7 +62,7 @@ java -jar "$WORK/orbit.jar"
 
 echo
 echo "== WidgetLookTest =="
-kotlinc "$SRC/notify/BriefPolicy.kt" "$SRC/notify/OrbitGeometry.kt" "$SRC/notify/WidgetLook.kt" \
+kotlinc "$SRC/notify/WidgetLook.kt" \
   WidgetLookTest.kt -include-runtime -d "$WORK/look.jar"
 java -jar "$WORK/look.jar"
 
@@ -77,6 +77,16 @@ echo "== BriefLifecycleTest =="
 kotlinc "$SRC/notify/BriefPolicy.kt" "$SRC/notify/BriefLiveness.kt" "$SRC/notify/AlertPlan.kt" "$SRC/notify/BriefVerbs.kt" \
   BriefLifecycleTest.kt -include-runtime -d "$WORK/life.jar"
 java -jar "$WORK/life.jar"
+
+echo
+echo "== BriefStoryTest =="
+kotlinc "$SRC/notify/BriefStory.kt" BriefStoryTest.kt -include-runtime -d "$WORK/story.jar"
+java -jar "$WORK/story.jar"
+
+echo
+echo "== WordingGuardTest =="
+kotlinc "$SRC/notify/WordingGuard.kt" WordingGuardTest.kt -include-runtime -d "$WORK/wording.jar"
+java -jar "$WORK/wording.jar"
 
 echo
 echo "== WakeGateTest =="

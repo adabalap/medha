@@ -28,7 +28,8 @@ object WidgetThemePicker {
             "sunset" -> R.string.widget_theme_sunset
             "chrome" -> R.string.widget_theme_chrome
             "midnight" -> R.string.widget_theme_midnight
-            else -> R.string.widget_theme_wallpaper
+            "wallpaper" -> R.string.widget_theme_wallpaper
+            else -> R.string.widget_theme_daylight
         }
     )
 
@@ -45,7 +46,10 @@ object WidgetThemePicker {
             override fun getItem(position: Int) = themes[position]
             override fun getItemId(position: Int) = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val t = themes[position]
+                // Daylight's swatch shows the phase it would draw right now.
+                val now = System.currentTimeMillis()
+                val t = WidgetLook.at(themes[position], now, BriefPolicy.deviceOffset(now))
+                val entry = themes[position]
                 val row = LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -57,7 +61,7 @@ object WidgetThemePicker {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
                     background = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR, intArrayOf(t.panelTop, t.panelBottom)
+                        GradientDrawable.Orientation.TL_BR, listOfNotNull(t.panelTop, t.panelMid, t.panelBottom).toIntArray()
                     ).apply { cornerRadius = 14 * dp }
                     layoutParams = LinearLayout.LayoutParams((72 * dp).toInt(), (44 * dp).toInt())
                 }
@@ -70,12 +74,12 @@ object WidgetThemePicker {
                 }
                 row.addView(swatch)
                 row.addView(TextView(activity).apply {
-                    text = label(activity, t)
+                    text = label(activity, entry)
                     textSize = 16f
                     setPadding((16 * dp).toInt(), 0, 0, 0)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 })
-                if (t == current) row.addView(TextView(activity).apply { text = "✓"; textSize = 18f })
+                if (entry == current) row.addView(TextView(activity).apply { text = "✓"; textSize = 18f })
                 return row
             }
         }

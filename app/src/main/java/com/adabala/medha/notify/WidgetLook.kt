@@ -1,21 +1,15 @@
 package com.adabala.medha.notify
 
 /**
- * Everything about the home-screen widget that is a DECISION rather than
- * drawing: the palettes, what the status chip says, what the hero shows and
- * how it is labelled, and where things sit on the day strip. Pure Kotlin, so
- * tools/tests/WidgetLookTest.kt checks it without a device -- including that
- * every palette's text is readable.
- *
- * v0.28.0 design: a status chip, a hero card for the one thing to do next
- * (with Done), a slim strip of today, and compact rows. The ring and the
- * slogans are gone: every element either says something or does something.
+ * The widget's palettes, and which one applies now. Pure Kotlin, so
+ * tools/tests/WidgetLookTest.kt checks every palette's text for contrast
+ * without a device. (What the widget SAYS is BriefStory's job.)
  *
  * Colours are resolved ARGB ints sent with setColorFilter / setTextColor.
  * Safe because each palette is fixed (no light/dark variant): Medha and the
- * launcher would resolve the same values. The Wallpaper palette's static
- * values are its Android 8.1-11 fallback; on 12+ BriefWidgets swaps in the
- * system's wallpaper colours, which are global, so the same holds.
+ * launcher would resolve the same values. Wallpaper's values here are its
+ * Android 8.1-11 fallback; on 12+ BriefWidgets swaps in the system's
+ * wallpaper colours, which are global, so the same holds.
  */
 object WidgetLook {
 
@@ -25,152 +19,81 @@ object WidgetLook {
         val dark: Boolean,
         val panelTop: Int, val panelBottom: Int,
         val text: Int, val sub: Int,
-        val accent: Int, val track: Int,
-        /** The hero card: [card] at [cardAlpha] over the panel. */
+        val accent: Int,
+        /** The next-thing pill: [card] at [cardAlpha] over the panel. */
         val card: Int, val cardAlpha: Int,
-        val hot: Int
+        val hot: Int,
+        /** A third gradient stop, for the softer Daylight washes. */
+        val panelMid: Int? = null
     )
+
+    // ---- Daylight: the default. The wash follows the time of day.
+    val MORNING = Theme("daylight_morning", false,
+        0xFFFFE3C8.toInt(), 0xFFE9D9FB.toInt(), 0xFF2A1C2E.toInt(), 0xFF5E4A5C.toInt(),
+        0xFFA2461E.toInt(), 0xFFFFFFFF.toInt(), 170, 0xFFB3261E.toInt(), panelMid = 0xFFFBD3DF.toInt())
+    val AFTERNOON = Theme("daylight_afternoon", false,
+        0xFFD8ECFF.toInt(), 0xFFF3E1F5.toInt(), 0xFF14213D.toInt(), 0xFF46516D.toInt(),
+        0xFF2649B5.toInt(), 0xFFFFFFFF.toInt(), 170, 0xFFB3261E.toInt(), panelMid = 0xFFE3E1FF.toInt())
+    val EVENING = Theme("daylight_evening", false,
+        0xFFE9DDFF.toInt(), 0xFFFCE3DA.toInt(), 0xFF25183F.toInt(), 0xFF5A4B76.toInt(),
+        0xFF5F36B4.toInt(), 0xFFFFFFFF.toInt(), 170, 0xFFB3261E.toInt(), panelMid = 0xFFF3D9EC.toInt())
+    val NIGHT = Theme("daylight_night", true,
+        0xFF1D1F4A.toInt(), 0xFF4A2C6E.toInt(), 0xFFF4F0FF.toInt(), 0xFFD2CCF0.toInt(),
+        0xFFB8A6FF.toInt(), 0xFFFFFFFF.toInt(), 36, 0xFFFF9F43.toInt(), panelMid = 0xFF2C2462.toInt())
+    val PHASES = listOf(MORNING, AFTERNOON, EVENING, NIGHT)
+
+    /** The picker's entry for Daylight; [at] turns it into the phase for now. */
+    val DAYLIGHT = AFTERNOON.copy(key = "daylight")
 
     /** Follows the wallpaper on Android 12+; this lavender is the fallback. */
     val WALLPAPER = Theme("wallpaper", false,
         0xFFEEE8FF.toInt(), 0xFFE3D9FB.toInt(), 0xFF1D1A2B.toInt(), 0xFF5E5874.toInt(),
-        0xFF5B4BC4.toInt(), 0xFFD4CCF5.toInt(), 0xFFFFFFFF.toInt(), 158,
-        0xFFB3261E.toInt())
+        0xFF5B4BC4.toInt(), 0xFFFFFFFF.toInt(), 158, 0xFFB3261E.toInt())
     val MIDNIGHT = Theme("midnight", true,
         0xFF0F1230.toInt(), 0xFF1E2260.toInt(), 0xFFF5F3FF.toInt(), 0xFFAEABDD.toInt(),
-        0xFF9D8CFF.toInt(), 0xFF2C3170.toInt(), 0xFFFFFFFF.toInt(), 22,
-        0xFFFF9F43.toInt())
+        0xFF9D8CFF.toInt(), 0xFFFFFFFF.toInt(), 22, 0xFFFF9F43.toInt())
     val BUBBLEGUM = Theme("bubblegum", false,
         0xFFFFD3EA.toInt(), 0xFFE4D4FF.toInt(), 0xFF2A1240.toInt(), 0xFF6E4585.toInt(),
-        0xFFB01F6B.toInt(), 0xFFF2B8DA.toInt(), 0xFFFFFFFF.toInt(), 150,
-        0xFFB3261E.toInt())
+        0xFFB01F6B.toInt(), 0xFFFFFFFF.toInt(), 150, 0xFFB3261E.toInt())
     val MATCHA = Theme("matcha", false,
-        0xFFEAF5DC.toInt(), 0xFFCDE6B4.toInt(), 0xFF17301A.toInt(), 0xFF4F6B47.toInt(),
-        0xFF2F6E32.toInt(), 0xFFBFDCA6.toInt(), 0xFFFFFFFF.toInt(), 150,
-        0xFFB23A07.toInt())
+        0xFFEAF5DC.toInt(), 0xFFCDE6B4.toInt(), 0xFF17301A.toInt(), 0xFF425B3B.toInt(),
+        0xFF2F6E32.toInt(), 0xFFFFFFFF.toInt(), 150, 0xFFB23A07.toInt())
     val SUNSET = Theme("sunset", false,
         0xFFFFC29F.toInt(), 0xFFFF8FB3.toInt(), 0xFF2B0A24.toInt(), 0xFF5E1E3E.toInt(),
-        0xFF6A23A8.toInt(), 0x66FFFFFF, 0xFFFFFFFF.toInt(), 150,
-        0xFF9E0F1B.toInt())
+        0xFF6A23A8.toInt(), 0xFFFFFFFF.toInt(), 150, 0xFF9E0F1B.toInt())
     val CHROME = Theme("chrome", false,
         0xFFEEF2F7.toInt(), 0xFFC3CEDD.toInt(), 0xFF0E1526.toInt(), 0xFF46526A.toInt(),
-        0xFF2448D8.toInt(), 0xFFB6C2D4.toInt(), 0xFFFFFFFF.toInt(), 170,
-        0xFFC8102E.toInt())
+        0xFF2448D8.toInt(), 0xFFFFFFFF.toInt(), 170, 0xFFC8102E.toInt())
 
-    val THEMES = listOf(WALLPAPER, MIDNIGHT, BUBBLEGUM, MATCHA, SUNSET, CHROME)
+    /** What the picker offers, in order. */
+    val THEMES = listOf(DAYLIGHT, WALLPAPER, MIDNIGHT, BUBBLEGUM, MATCHA, SUNSET, CHROME)
     const val THEME_KEY = "widget_theme"
 
-    /** Unknown or unset: Wallpaper, which blends with whatever home screen it lands on. */
-    fun theme(key: String?): Theme = THEMES.firstOrNull { it.key == key } ?: WALLPAPER
-
-    /**
-     * A row's dot: the item's kind. Two tone sets, because one mid-tone was
-     * invisible somewhere: a yellow bill dot on a pink panel. Deep tones on
-     * light panels, bright ones on dark; each holds WCAG's 3:1 for graphics
-     * on every palette (WidgetLookTest).
-     */
-    fun kindColor(kind: String, dark: Boolean): Int = if (dark) when (kind) {
-        "bill" -> 0xFFFFC93C.toInt()
-        "event" -> 0xFF4CC9F0.toInt()
-        "date" -> 0xFFB79CFF.toInt()
-        "alert" -> 0xFFFF6B9A.toInt()
-        "done" -> 0xFF3DD9C5.toInt()
-        else -> 0xFFA8B0C0.toInt()
-    } else when (kind) {
-        "bill" -> 0xFF6E4700.toInt()
-        "event" -> 0xFF07577F.toInt()
-        "date" -> 0xFF5A3FC0.toInt()
-        "alert" -> 0xFF840E3C.toInt()
-        "done" -> 0xFF00564B.toInt()
-        else -> 0xFF485063.toInt()
-    }
-
-    val KINDS = setOf("bill", "date", "event", "alert", "done", "note")
-    fun kind(raw: String?): String = if (raw != null && raw in KINDS) raw else "note"
-
-    /** Every agenda item's due time, not just the rows that fit: the counts are the whole day. */
-    fun ringDues(agenda: List<BriefPolicy.Section>): List<Long?> =
-        agenda.flatMap { s -> s.items.map { it.dueAt } }
-
-    // ------------------------------------------------------------ status chip
-
-    enum class Status { STALE, OVERDUE, TODAY, CLEAR }
-
-    /** Worst news first. Stale outranks everything: nothing else on the widget can be trusted. */
-    fun status(stale: Boolean, overdue: Int, leftToday: Int): Pair<Status, Int> = when {
-        stale -> Status.STALE to 0
-        overdue > 0 -> Status.OVERDUE to overdue
-        leftToday > 0 -> Status.TODAY to leftToday
-        else -> Status.CLEAR to 0
-    }
-
-    // ------------------------------------------------------------------ hero
-
-    enum class Hero {
-        /** The next thing to do, with Done. */
-        ITEM,
-        /** The app feeding the brief has gone quiet; rows below may be out of date. */
-        STALE,
-        /** Nothing to do, but things are waiting under To review. */
-        CLEAR_REVIEW,
-        /** Nothing to do, and the app has recently confirmed it. */
-        CLEAR,
-        /** Nothing has ever been posted and no app beats: say how to get started. */
-        EMPTY
-    }
-
-    fun hero(stale: Boolean, lines: Int, review: Int, heard: Boolean): Hero = when {
-        stale -> Hero.STALE
-        lines > 0 -> Hero.ITEM
-        review > 0 -> Hero.CLEAR_REVIEW
-        heard -> Hero.CLEAR
-        else -> Hero.EMPTY
-    }
-
-    /** The hero's small label: why this item is the one shown. */
-    enum class Eyebrow { OVERDUE, NEXT, COMING_UP, ANYTIME }
-
-    fun eyebrow(band: BriefPolicy.Band?, dueAt: Long?, now: Long, offsetMs: Long): Eyebrow = when {
-        band == BriefPolicy.Band.OVERDUE -> Eyebrow.OVERDUE
-        dueAt == null -> Eyebrow.ANYTIME
-        dayOf(dueAt, offsetMs) == dayOf(now, offsetMs) -> Eyebrow.NEXT
-        else -> Eyebrow.COMING_UP
-    }
-
-    // ------------------------------------------------------------- day strip
+    /** Unknown or unset: Daylight. */
+    fun theme(key: String?): Theme = THEMES.firstOrNull { it.key == key } ?: DAYLIGHT
 
     private const val HOUR = 60 * 60_000L
     private const val DAY = 24 * HOUR
-    /** The strip starts at 06:00 unless now or an item is earlier. */
-    const val STRIP_START_HOUR = 6
+    /** Local hours at which Daylight changes: morning, afternoon, evening, night. */
+    val PHASE_STARTS = intArrayOf(5, 12, 17, 21)
 
-    private fun dayOf(t: Long, offsetMs: Long): Long = Math.floorDiv(t + offsetMs, DAY)
+    private fun hourOf(now: Long, off: Long) = (Math.floorMod(now + off, DAY) / HOUR).toInt()
 
-    data class Dot(val at: Float, val late: Boolean)
-    data class Strip(val now: Float, val dots: List<Dot>)
+    fun phase(now: Long, off: Long): Theme = when (hourOf(now, off)) {
+        in 5..11 -> MORNING
+        in 12..16 -> AFTERNOON
+        in 17..20 -> EVENING
+        else -> NIGHT
+    }
 
-    /**
-     * Today, from 06:00 (or the first hour that matters, if earlier) to
-     * midnight, in the phone's zone. Positions are 0..1. Items from earlier
-     * days that are still open sit at the left edge, late. Items after today
-     * are not on today's strip.
-     */
-    fun strip(dues: List<Long?>, now: Long, offsetMs: Long): Strip {
-        val dayStart = dayOf(now, offsetMs) * DAY - offsetMs
-        val dayEnd = dayStart + DAY
-        val today = dues.filterNotNull().filter { it in dayStart until dayEnd }
-        val firstHour = (listOf(now) + today).minOf { (it - dayStart) / HOUR }
-        val start = dayStart + minOf(STRIP_START_HOUR.toLong(), firstHour) * HOUR
-        val span = (dayEnd - start).toFloat()
-        fun pos(t: Long) = ((t - start) / span).coerceIn(0f, 1f)
-        val dots = dues.filterNotNull().mapNotNull { t ->
-            when {
-                t < dayStart -> Dot(0f, true)
-                t < dayEnd -> Dot(pos(t), t < now)
-                else -> null
-            }
-        }
-        return Strip(pos(now), dots)
+    /** The palette to draw now: Daylight resolves to its phase; every other palette is itself. */
+    fun at(t: Theme, now: Long, off: Long): Theme = if (t.key == DAYLIGHT.key) phase(now, off) else t
+
+    /** When Daylight next changes phase, so the widget can redraw then. */
+    fun nextPhaseAt(now: Long, off: Long): Long {
+        val dayStart = Math.floorDiv(now + off, DAY) * DAY - off
+        return (PHASE_STARTS.map { dayStart + it * HOUR } + (dayStart + DAY + PHASE_STARTS[0] * HOUR))
+            .first { it > now }
     }
 
     // ---- readability, so a new palette cannot ship unreadable ----
