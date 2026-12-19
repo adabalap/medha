@@ -9,6 +9,9 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import com.adabala.medha.notify.BriefVerbs
+import com.adabala.medha.notify.BriefLife
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -54,6 +57,8 @@ class BriefActivity : AppCompatActivity() {
     private val hub by lazy { NotificationHub(applicationContext) }
 
     private var orbitShown = false
+    /** Clients that collect verbs (they send heartbeats); refreshed each render. */
+    private var actors: Set<String> = emptySet()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,6 +144,9 @@ class BriefActivity : AppCompatActivity() {
         val container = binding.briefContainer
         // Once per render, not once per row.
         refreshNameCache()
+        // Apps that collect your verbs (they send heartbeats, v0.28.0):
+        // their rows get Done / Accept / Not a task.
+        actors = BriefLife.beats(this).map { it.clientId }.toSet()
         container.removeAllViews()
 
         if (sections.isEmpty()) {
@@ -230,10 +238,14 @@ class BriefActivity : AppCompatActivity() {
 
         container.addView(openHeader(lines.size, container))
         BriefRender.byOrigin(lines).forEach { (key, group) ->
-            container.addView(originHeader(key, group, container))
+            // An app that collects verbs asked us to show these as To review:
+            // things it found but nobody committed to. One tap to accept or
+            // reject each, instead of a bucket-wide dismiss.
+            val review = group.all { it.clientId in actors && it.id != null }
+            container.addView(originHeader(key, group, container, review))
             // Already under the app's own heading, so repeating it on every
             // row is noise.
-            container.addView(bandCard(group, false, container))
+            container.addView(bandCard(group, false, container, review))
         }
     }
 
@@ -254,17 +266,20 @@ class BriefActivity : AppCompatActivity() {
     private fun originHeader(
         key: String,
         group: List<BriefRender.Line>,
-        parent: ViewGroup
+        parent: ViewGroup,
+        review: Boolean = false
     ): View = layoutInflater.inflate(R.layout.item_brief_band, parent, false).apply {
         val shown = group.firstOrNull()?.let { originOf(it) } ?: key
         findViewById<TextView>(R.id.bandLabel).also {
-            it.text = shown
-            it.setTextColor(getColor(R.color.band_later))
+            it.text = if (review) getString(R.string.brief_to_review, shown) else shown
+            it.setTextColor(getColor(if (review) R.color.brief_accent else R.color.band_later))
         }
         findViewById<TextView>(R.id.bandCount).text =
             getString(R.string.band_count, group.size)
-        findViewById<View>(R.id.bandDismiss).setOnClickListener {
-            confirmDismissOrigin(key, shown, group.size)
+        // To review rows each carry their own Accept / Not a task.
+        findViewById<View>(R.id.bandDismiss).also {
+            it.visibility = if (review) View.GONE else View.VISIBLE
+            it.setOnClickListener { confirmDismissOrigin(key, shown, group.size) }
         }
     }
 
@@ -344,16 +359,32 @@ class BriefActivity : AppCompatActivity() {
     private fun bandCard(
         lines: List<BriefRender.Line>,
         attribute: Boolean,
-        parent: ViewGroup
+        parent: ViewGroup,
+        review: Boolean = false
     ): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = getDrawable(R.drawable.bg_brief_card)
         setPadding(dp(16), dp(4), dp(16), dp(4))
-        lines.forEach { addView(row(it, attribute, parent)) }
+        lines.forEach { addView(row(it, attribute, parent, review)) }
     }
 
-    private fun row(line: BriefRender.Line, attribute: Boolean, parent: ViewGroup): View =
+    private fun row(line: BriefRender.Line, attribute: Boolean, parent: ViewGroup, review: Boolean = false): View =
         layoutInflater.inflate(R.layout.item_brief_row, parent, false).apply {
+            val itemId = line.id
+            if (itemId != null && line.clientId in actors) {
+                val primary = findViewById<ImageButton>(R.id.rowPrimary)
+                val secondary = findViewById<ImageButton>(R.id.rowSecondary)
+                primary.visibility = View.VISIBLE
+                if (review) {
+                    primary.contentDescription = getString(R.string.brief_act_accept)
+                    primary.setOnClickListener { act(line, BriefVerbs.ACCEPT, null) }
+                    secondary.visibility = View.VISIBLE
+                    secondary.setOnClickListener { act(line, BriefVerbs.NOT_TASK, null) }
+                } else {
+                    primary.setOnClickListener { act(line, BriefVerbs.DONE, null) }
+                }
+                setOnLongClickListener { showVerbs(line); true }
+            }
             findViewById<ImageView>(R.id.rowTile).setImageResource(BriefIcons.tile(line.kind))
             findViewById<ImageView>(R.id.rowPill).setImageResource(BriefIcons.pill(line.band))
             findViewById<ImageView>(R.id.rowIcon).setImageResource(BriefIcons.icon(line.kind))
@@ -374,6 +405,49 @@ class BriefActivity : AppCompatActivity() {
             }
             setOnClickListener { openItem(line) }
         }
+
+    /**
+     * Records your verb for the app that owns the item (BriefLife.act): it
+     * is hidden here at once and the app applies it on its next pass. Off
+     * the main thread: it may be the first database open.
+     */
+    private fun act(line: BriefRender.Line, verb: String, until: Long?) {
+        val itemId = line.id ?: return
+        val app = applicationContext
+        Thread {
+            BriefLife.act(app, line.clientId, itemId, verb, until, "brief")
+            runOnUiThread {
+                toast(when (verb) {
+                    BriefVerbs.DONE -> getString(R.string.brief_done_toast, originOf(line))
+                    BriefVerbs.SNOOZE -> getString(R.string.brief_snoozed_toast,
+                        android.text.format.DateFormat.format("EEE h:mm a", until ?: 0L).toString())
+                    BriefVerbs.NOT_TASK -> getString(R.string.brief_not_task_toast)
+                    else -> getString(R.string.brief_accepted_toast)
+                })
+                render()
+            }
+        }.start()
+    }
+
+    /** Long-press: every verb, with the three snooze choices spelled out. */
+    private fun showVerbs(line: BriefRender.Line) {
+        val now = System.currentTimeMillis()
+        val choices = listOf(
+            getString(R.string.brief_act_done) to { act(line, BriefVerbs.DONE, null) },
+            getString(R.string.brief_snooze_later) to
+                { act(line, BriefVerbs.SNOOZE, BriefVerbs.until(BriefVerbs.Snooze.LATER_TODAY, now)) },
+            getString(R.string.brief_snooze_tomorrow) to
+                { act(line, BriefVerbs.SNOOZE, BriefVerbs.until(BriefVerbs.Snooze.TOMORROW, now)) },
+            getString(R.string.brief_snooze_weekend) to
+                { act(line, BriefVerbs.SNOOZE, BriefVerbs.until(BriefVerbs.Snooze.WEEKEND, now)) },
+            getString(R.string.brief_act_not_task) to { act(line, BriefVerbs.NOT_TASK, null) },
+            getString(R.string.brief_act_open) to { openItem(line) }
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(line.title)
+            .setItems(choices.map { it.first }.toTypedArray()) { _, which -> choices[which].second() }
+            .show()
+    }
 
     /**
      * What a tap on a line does.
@@ -428,6 +502,12 @@ class BriefActivity : AppCompatActivity() {
             // Not confirmed: one item is cheap to lose, the sheet showed
             // exactly what it was, and a confirmation on every single
             // dismissal is how a feature becomes one nobody uses.
+        val reports = line.id != null && line.clientId in actors
+        if (reports) {
+            // The owning app collects verbs: Done goes back to it, rather than
+            // a dismissal only this phone knows about.
+            b.setNegativeButton(R.string.brief_act_done) { _, _ -> act(line, BriefVerbs.DONE, null) }
+        } else b
             .setNegativeButton(R.string.dismiss) { _, _ ->
                 // line.id first: BriefDismiss.apply() keys on the id when the
                 // client sent one, so computing the title-based key here

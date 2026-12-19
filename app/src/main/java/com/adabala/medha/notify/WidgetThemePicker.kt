@@ -27,7 +27,8 @@ object WidgetThemePicker {
             "matcha" -> R.string.widget_theme_matcha
             "sunset" -> R.string.widget_theme_sunset
             "chrome" -> R.string.widget_theme_chrome
-            else -> R.string.widget_theme_midnight
+            "midnight" -> R.string.widget_theme_midnight
+            else -> R.string.widget_theme_wallpaper
         }
     )
 

@@ -186,14 +186,9 @@ Licensed under the terms in the project repository.</string>
     <!-- Kept: the widget's accessibility label and the 2×2, which has no
          room for a header at all. -->
     <string name="widget_header">Brief</string>
-    <string name="widget_empty">No updates yet. Apps using Medha can post here.</string>
     <!-- Shown when nothing is SCHEDULED but open items exist. "Nothing in
          the brief" would be false with seventeen of them a tap away, and
          a widget that lies once is one you stop reading. -->
-    <plurals name="widget_clear_with_open">
-        <item quantity="one">Nothing scheduled · %1$d open item</item>
-        <item quantity="other">Nothing scheduled · %1$d open items</item>
-    </plurals>
     <string name="widget_count">%1$d app(s)</string>
 
     <!-- full brief screen -->
@@ -317,9 +312,6 @@ Licensed under the terms in the project repository.</string>
          the only reason a widget that never moves is safe to trust.
          =================================================================== -->
     <string name="widget_overdue">%1$d overdue</string>
-    <string name="widget_fold_overdue">%1$d more · %2$d overdue</string>
-    <string name="widget_fold_soon">%1$d more · %2$d due this week</string>
-    <string name="widget_fold_clear">%1$d more · nothing else due this week</string>
 
     <!-- Shown under each size in the widget picker. -->
     <string name="widget_desc_2x2">The next thing on your plate, and nothing else.</string>
@@ -418,17 +410,47 @@ Licensed under the terms in the project repository.</string>
     <string name="orbit_left_today">left today</string>
     <string name="orbit_overdue">overdue</string>
     <string name="orbit_clear">all clear today</string>
-    <string name="orbit_clear_short">clear</string>
-    <string name="orbit_desc_short">Today\'s orbit</string>
     <string name="orbit_later">%1$d later or undated</string>
     <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
-    <!-- Widget (v0.27.0): the status line, worst news first, and the theme picker. -->
-    <string name="vibe_overdue">%1$d overdue, knock it out ⚡</string>
-    <string name="vibe_today">%1$d left today, you got this</string>
-    <string name="vibe_clear_later">today\'s clear ✨ %1$d coming up</string>
-    <string name="vibe_empty">all clear. go touch grass 🌿</string>
+    <!-- Widget (v0.28.0): status chip, hero, strip and footer. -->
+    <string name="widget_status_stale">Not up to date</string>
+    <string name="widget_status_overdue">%1$d overdue</string>
+    <string name="widget_status_today">%1$d today</string>
+    <string name="widget_status_clear">All clear</string>
+    <string name="widget_eyebrow_overdue">Overdue</string>
+    <string name="widget_eyebrow_next">Next</string>
+    <string name="widget_eyebrow_coming_up">Coming up</string>
+    <string name="widget_eyebrow_anytime">When you have a minute</string>
+    <string name="widget_eyebrow_preview">Medha brief</string>
+    <string name="widget_title_preview">Your next thing, with Done</string>
+    <string name="widget_meta_preview">Apps using Medha post here</string>
+    <string name="widget_stale_title">No update since %1$s</string>
+    <string name="widget_stale_meta">Items below may be out of date. Is it running?</string>
+    <string name="widget_clear_title">Nothing due</string>
+    <string name="widget_clear_nothing">Nothing waiting either</string>
+    <string name="widget_empty_title">No updates yet</string>
+    <string name="widget_empty_meta">Apps using Medha post here</string>
+    <string name="widget_strip_desc">Today, with what is due and when</string>
+    <string name="widget_fold_more">+%1$d more</string>
+    <plurals name="widget_clear_review">
+        <item quantity="one">%1$d to review in the brief</item>
+        <item quantity="other">%1$d to review in the brief</item>
+    </plurals>
+    <plurals name="widget_clear_open">
+        <item quantity="one">%1$d open item in the brief</item>
+        <item quantity="other">%1$d open items in the brief</item>
+    </plurals>
+    <plurals name="widget_fold_review">
+        <item quantity="one">%1$d to review</item>
+        <item quantity="other">%1$d to review</item>
+    </plurals>
+    <plurals name="widget_fold_open">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
     <string name="widget_theme_title">Widget theme</string>
     <string name="widget_theme_saved">Widget theme: %1$s</string>
+    <string name="widget_theme_wallpaper">Wallpaper (matches your home screen)</string>
     <string name="widget_theme_midnight">Midnight 🌌</string>
     <string name="widget_theme_bubblegum">Bubblegum 🫧</string>
     <string name="widget_theme_matcha">Matcha 🍵</string>
@@ -437,4 +459,15 @@ Licensed under the terms in the project repository.</string>
     <!-- Brief lifecycle (v0.28.0) -->
     <string name="brief_act_done">Done</string>
     <string name="brief_act_snooze">Snooze</string>
+    <string name="brief_act_not_task">Not a task</string>
+    <string name="brief_act_accept">Accept</string>
+    <string name="brief_act_open">Open</string>
+    <string name="brief_snooze_later">Snooze: later today</string>
+    <string name="brief_snooze_tomorrow">Snooze: tomorrow morning</string>
+    <string name="brief_snooze_weekend">Snooze: the weekend</string>
+    <string name="brief_to_review">To review · %1$s</string>
+    <string name="brief_done_toast">Done. %1$s will update shortly.</string>
+    <string name="brief_snoozed_toast">Snoozed until %1$s</string>
+    <string name="brief_not_task_toast">Marked as not a task</string>
+    <string name="brief_accepted_toast">Accepted: it is a task now</string>
 </resources>

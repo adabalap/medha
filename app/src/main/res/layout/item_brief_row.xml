@@ -71,4 +71,22 @@
             android:textAppearance="?attr/textAppearanceLabelMedium"
             android:maxLines="1" android:text="" />
     </FrameLayout>
+    <!--
+      v0.28.0, only for items whose app collects your verbs (it sends
+      heartbeats): Done on an agenda row; Accept and Not a task on a To review
+      row. Gone otherwise. 44dp tap targets, borderless.
+    -->
+    <ImageButton android:id="@+id/rowPrimary"
+        android:layout_width="44dp" android:layout_height="44dp"
+        android:layout_marginStart="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_check_circle"
+        android:contentDescription="@string/brief_act_done"
+        android:visibility="gone" />
+    <ImageButton android:id="@+id/rowSecondary"
+        android:layout_width="44dp" android:layout_height="44dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_close"
+        android:contentDescription="@string/brief_act_not_task"
+        android:visibility="gone" />
 </LinearLayout>

@@ -206,7 +206,7 @@ def main():
             ("drawable", drawables),
             ("id", ids),
         ):
-            for m in re.finditer(r"R\." + kind + r"\.([A-Za-z0-9_]+)", txt):
+            for m in re.finditer(r"(?<!android\.)(?<![A-Za-z0-9_])R\." + kind + r"\.([A-Za-z0-9_]+)", txt):
                 if m.group(1) not in pool:
                     missing.append(f"{f}: R.{kind}.{m.group(1)} not declared")
 

@@ -55,57 +55,32 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
     /** The layout this size draws into. */
     protected abstract val layout: Int
 
-    /** Row slots in [layout]. Must equal the matching `BriefRender.ROWS_*`. */
+    /**
+     * Slots in [layout]: the hero first (widgetRow1), then the compact rows.
+     * Must equal the matching `BriefRender.ROWS_*` (check_widget_wiring.py).
+     */
     protected abstract val slots: List<Slot>
 
-    /**
-     * The footer view, or null for a size with no room for one.
-     *
-     * Null rather than "set it invisible": `R.id.widgetFold` does not exist
-     * in the 2x2 layout, and a RemoteViews action naming a view the layout
-     * does not contain is an error at update time, not a no-op.
-     */
-    protected open val foldId: Int? = R.id.widgetFold
+    /** The 4x4's footer; the smaller sizes have no room for one. */
+    protected open val foldId: Int? = null
 
-    /** The ring's drawn size; matches widgetOrbit in this size's layout. */
-    protected abstract val orbitDp: Int
+    /** The day strip; the 2x2 has no room for one. */
+    protected open val hasStrip: Boolean = true
 
-    /** Generated per theme by tools/gen_widget_layouts.py. */
-    private fun panelOf(t: WidgetLook.Theme): Int = when (t.key) {
-        "bubblegum" -> R.drawable.wp_panel_bubblegum
-        "matcha" -> R.drawable.wp_panel_matcha
-        "sunset" -> R.drawable.wp_panel_sunset
-        "chrome" -> R.drawable.wp_panel_chrome
-        else -> R.drawable.wp_panel_midnight
-    }
-
+    /** A hero (bg + text, no mark or dot) or a compact row (mark + dot, no bg or text). */
     protected class Slot(
         val row: Int,
-        val bg: Int,
-        val tile: Int,
-        val icon: Int,
         val title: Int,
-        val text: Int,
-        val pill: Int,
-        val mark: Int
+        val done: Int,
+        val text: Int? = null,
+        val mark: Int? = null,
+        val dot: Int? = null,
+        val bg: Int? = null
     )
 
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) =
         draw(context, mgr, ids)
 
-    /**
-     * Answers the clock tick, and hands everything else to AppWidgetProvider.
-     *
-     * AppWidgetProvider.onReceive is a dispatcher that turns known widget
-     * broadcasts into onUpdate/onDeleted/onEnabled and drops the rest, so an
-     * action it does not know is silently discarded unless it is caught
-     * first. super.onReceive still runs for every other action, which is
-     * what keeps onUpdate working.
-     *
-     * The tick redraws through [BriefWidgets.refresh] rather than this
-     * instance: the alarm is addressed to one provider, but all three sizes
-     * went stale together and all three have to come back.
-     */
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == BriefWidgets.ACTION_TICK) {
             BriefWidgets.refresh(context)
@@ -114,199 +89,260 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
     }
 
+    /** Generated per palette by tools/gen_widget_layouts.py. */
+    private fun panelOf(t: WidgetLook.Theme): Int = when (t.key) {
+        "midnight" -> R.drawable.wp_panel_midnight
+        "bubblegum" -> R.drawable.wp_panel_bubblegum
+        "matcha" -> R.drawable.wp_panel_matcha
+        "sunset" -> R.drawable.wp_panel_sunset
+        "chrome" -> R.drawable.wp_panel_chrome
+        else -> R.drawable.wp_panel_wallpaper
+    }
+
+    /**
+     * The picked palette. Wallpaper on Android 12+ takes the system's
+     * wallpaper colours: they are global, so Medha resolving them here gives
+     * the launcher the same values (and its panel drawable is drawn from them
+     * live, in drawable-v31).
+     */
+    private fun themeOf(context: Context): WidgetLook.Theme {
+        val t = WidgetLook.theme(
+            PreferenceManager.getDefaultSharedPreferences(context).getString(WidgetLook.THEME_KEY, null)
+        )
+        if (t.key != WidgetLook.WALLPAPER.key || Build.VERSION.SDK_INT < 31) return t
+        return runCatching {
+            fun c(id: Int) = context.getColor(id)
+            t.copy(
+                panelTop = c(android.R.color.system_accent1_50),
+                panelBottom = c(android.R.color.system_accent2_100),
+                text = c(android.R.color.system_neutral1_900),
+                sub = c(android.R.color.system_neutral2_700),
+                accent = c(android.R.color.system_accent1_600),
+                track = c(android.R.color.system_accent1_200)
+            )
+        }.getOrDefault(t)
+    }
+
     private fun draw(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
 
-        // Read and decide once for all instances of this size: two widgets
-        // placed should not pay two deserialisations.
+        // Read and decide once for all instances of this size.
         val raw = context
             .getSharedPreferences(NotificationHub.WIDGET_PREFS, Context.MODE_PRIVATE)
             .getString(NotificationHub.WIDGET_KEY, null)
-
         val now = System.currentTimeMillis()
-        // Dismissals are applied HERE as well as in NotificationHub.brief().
-        // This path deliberately does not go through the hub -- a widget
-        // redraw should not construct one -- so the filter has to be applied
-        // on both reads or a dismissal would work on the screen and not on
-        // the home screen, which is the surface it was performed from.
+        // Dismissals and your waiting taps are applied HERE as well as in
+        // NotificationHub.brief(): this path does not go through the hub, and
+        // a tap must take effect on the surface it was made on.
         val sections = BriefVerbs.apply(
             BriefDismiss.apply(
                 if (raw == null) emptyList() else BriefJson.parse(raw, now),
                 NotificationHub.dismissals(context),
                 now
             ),
-            // Taps waiting for their owner hide (or promote) the item now.
             BriefLife.pending(context, now),
             now
         )
-        // Read per render, not cached: the offset changes under DST and when
-        // the phone crosses a timezone, and a brief that bands "today"
-        // against last month's offset is wrong in exactly the hours that
-        // matter most.
+        // Per render: the offset changes under DST and across time zones.
         val offset = BriefPolicy.deviceOffset(now)
 
-        // The widget carries the AGENDA only: things with a time, in time
-        // order. Undated items are real and are kept in full on the brief
-        // screen; what they are not is something a two-second glance at a
-        // home screen has to carry. See BriefTriage for the rule.
+        // The widget carries the AGENDA: what a person committed to, or has a
+        // declared time. The OPEN lane is counted, never drawn: for an app
+        // that collects verbs it is "To review", for others it is "open".
         val agenda = BriefTriage.only(sections, BriefTriage.Lane.AGENDA)
-        val openCount = BriefTriage.count(sections, BriefTriage.Lane.OPEN)
+        val open = BriefTriage.only(sections, BriefTriage.Lane.OPEN)
+        val actors = BriefLife.beats(context).map { it.clientId }.toSet()
+        val review = open.filter { it.clientId in actors }.sumOf { it.items.size }
+        val openOther = open.filter { it.clientId !in actors }.sumOf { it.items.size }
+
+        val live = BriefLife.liveness(context, now)
+        val stale = live as? BriefLiveness.State.Stale
         val face = BriefRender.face(agenda, now, offset, slots.size)
-        // Read per render, like the offset: a preference changed while the
-        // widget sits on the home screen has to reach it on the next redraw,
-        // and there is no instance of this class for a cache to live on.
-        // Mission control (v0.26.0): one ring for every instance of this
-        // size, drawn once. It counts the whole agenda, not the rows that fit.
-        // Read per render, like the offset: a theme picked in Settings
-        // reaches every placed widget on its next redraw.
-        val theme = WidgetLook.theme(
-            PreferenceManager.getDefaultSharedPreferences(context).getString(WidgetLook.THEME_KEY, null)
-        )
-        val orbit = OrbitGeometry.layout(WidgetLook.ringDues(agenda), now, offset)
-        // One hero for every instance of this size, drawn once.
-        val hero = WidgetOrbit.render(context, orbit, orbitDp, theme)
-        val (vibe, vibeN) = WidgetLook.vibe(orbit.leftToday, orbit.overdue, orbit.later + openCount)
-        val vibeText = when (vibe) {
-            WidgetLook.Vibe.OVERDUE -> context.getString(R.string.vibe_overdue, vibeN)
-            WidgetLook.Vibe.TODAY -> context.getString(R.string.vibe_today, vibeN)
-            WidgetLook.Vibe.CLEAR_LATER -> context.getString(R.string.vibe_clear_later, vibeN)
-            WidgetLook.Vibe.EMPTY -> context.getString(R.string.vibe_empty)
-        }
+        val dues = WidgetLook.ringDues(agenda)
+        val orbit = OrbitGeometry.layout(dues, now, offset)
+        val theme = themeOf(context)
+        val hero = WidgetLook.hero(stale != null, face.lines.size, review, live !is BriefLiveness.State.Unknown)
+        val (status, statusN) = WidgetLook.status(stale != null, orbit.overdue, orbit.leftToday)
+        val strip = if (hasStrip) WidgetStrip.render(context, WidgetLook.strip(dues, now, offset), theme) else null
+        // In the ITEM state the hero is line 0 and the rows continue from 1;
+        // otherwise the hero is a message and the rows start at line 0.
+        val rowLines = if (hero == WidgetLook.Hero.ITEM) face.lines.drop(1) else face.lines
+
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
 
         for (id in ids) {
             val v = RemoteViews(context.packageName, layout)
-
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
-            // Opens the full brief rather than MainActivity: even the 4x4
-            // shows a subset, so "tap for the rest" is the point of the
-            // gesture.
-            v.setOnClickPendingIntent(
-                R.id.widgetRoot, briefIntent(context, WidgetCodes.root(id), flags)
-            )
-
-            v.setImageViewBitmap(R.id.widgetOrbit, hero)
+            // The background opens the full brief: even the 4x4 shows a subset.
+            v.setOnClickPendingIntent(R.id.widgetRoot, briefIntent(context, WidgetCodes.root(id), flags))
             v.setInt(R.id.widgetRoot, "setBackgroundResource", panelOf(theme))
-            v.setTextColor(R.id.widgetBrand, theme.accent)
-            v.setTextColor(R.id.widgetDate, theme.sub)
-            v.setTextViewText(R.id.widgetVibe, vibeText)
-            v.setTextColor(R.id.widgetVibe, if (vibe == WidgetLook.Vibe.OVERDUE && !theme.dark) theme.hot else theme.text)
-            v.setTextColor(R.id.widgetEmpty, theme.sub)
-            foldId?.let { v.setTextColor(it, theme.sub) }
+            v.setTextColor(R.id.widgetDate, theme.text)
 
-            if (face.isEmpty) {
-                // "Nothing in the brief" is a lie when seventeen open items
-                // are sitting behind the tap. An empty AGENDA means the day
-                // is clear, which is worth saying as its own thing, and the
-                // open count is what tells the reader there is more here.
-                v.setTextViewText(
-                    R.id.widgetEmpty,
-                    if (openCount > 0) {
-                        context.resources.getQuantityString(
-                            R.plurals.widget_clear_with_open, openCount, openCount
-                        )
-                    } else {
-                        context.getString(R.string.widget_empty)
-                    }
-                )
-                v.setViewVisibility(R.id.widgetEmpty, View.VISIBLE)
-                slots.forEach { v.setViewVisibility(it.row, View.GONE) }
-                foldId?.let { v.setViewVisibility(it, View.GONE) }
-            } else {
-                v.setViewVisibility(R.id.widgetEmpty, View.GONE)
+            // ---- status chip
+            val hot = status == WidgetLook.Status.STALE || status == WidgetLook.Status.OVERDUE
+            val chip = if (hot) theme.hot else theme.accent
+            v.setTextViewText(R.id.widgetStatus, when (status) {
+                WidgetLook.Status.STALE -> context.getString(R.string.widget_status_stale)
+                WidgetLook.Status.OVERDUE -> context.getString(R.string.widget_status_overdue, statusN)
+                WidgetLook.Status.TODAY -> context.getString(R.string.widget_status_today, statusN)
+                WidgetLook.Status.CLEAR -> context.getString(R.string.widget_status_clear)
+            })
+            v.setTextColor(R.id.widgetStatus, chip)
+            v.setInt(R.id.widgetStatusBg, "setColorFilter", chip)
+            v.setInt(R.id.widgetStatusBg, "setImageAlpha", if (theme.dark) 46 else 34)
 
-                slots.forEachIndexed { i, slot ->
-                    val line = face.lines.getOrNull(i)
-                    if (line == null) {
-                        v.setViewVisibility(slot.row, View.GONE)
-                    } else {
-                        v.setViewVisibility(slot.row, View.VISIBLE)
-                        v.setTextViewText(slot.title, line.title)
-                        v.setTextViewText(slot.text, line.text)
-                        v.setTextViewText(
-                            slot.mark,
-                            // Countdown first, attribution second, and
-                            // attribution only when a second app is writing:
-                            // with one writer the client id on every line is
-                            // noise the user already knows.
-                            if (face.contributors > 1) "${line.mark} · ${line.clientId}"
-                            else line.mark
-                        )
-                        // Resolved colours are safe here: a theme is a fixed
-                        // palette with no light/dark variant. See WidgetLook.
-                        v.setInt(slot.bg, "setColorFilter", theme.bubble)
-                        v.setInt(slot.bg, "setImageAlpha", theme.bubbleAlpha)
-                        v.setInt(slot.tile, "setColorFilter", WidgetLook.kindColor(WidgetLook.kind(line.kind)))
-                        v.setImageViewResource(slot.icon, BriefIcons.icon(line.kind))
-                        v.setInt(slot.icon, "setColorFilter", WidgetLook.ON_STICKER)
-                        v.setTextColor(slot.title, theme.text)
-                        v.setTextColor(slot.text, theme.sub)
-                        val hot = line.band == BriefPolicy.Band.OVERDUE
-                        v.setInt(slot.pill, "setColorFilter", if (hot) theme.hot else theme.accent)
-                        v.setInt(slot.pill, "setImageAlpha", WidgetLook.chipAlpha(line.band))
-                        v.setTextColor(
-                            slot.mark,
-                            when { hot -> theme.onHot; theme.dark -> theme.text; else -> theme.accent }
-                        )
-
-                        // The row opens the thing the row is ABOUT.
-                        //
-                        // Every line already carried a link and the widget
-                        // threw it away, so one bank row read "Payment link
-                        // in the message. Tap to open it" and tapping it
-                        // opened Medha's list instead. The text on the
-                        // screen was making a promise the widget did not
-                        // keep.
-                        //
-                        // EVERY row gets an intent, including rows with no
-                        // link: a child's click handler SHADOWS the root's,
-                        // so a row left unset is not "falls through to the
-                        // brief", it is dead. Those fall back explicitly.
-                        //
-                        // Re-validated here even though PUT /brief and
-                        // BriefJson.parse both filter to http(s) already.
-                        // This is the only one of the three that hands a
-                        // client-supplied string to the launcher to resolve,
-                        // and it costs a prefix check.
-                        val link = BriefJson.safeLinkOrNull(line.link)
-                        v.setOnClickPendingIntent(
-                            slot.row,
-                            if (link != null) {
-                                PendingIntent.getActivity(
-                                    context, WidgetCodes.of(id, i),
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                                        .addCategory(Intent.CATEGORY_BROWSABLE)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    flags
-                                )
-                            } else {
-                                briefIntent(context, WidgetCodes.of(id, i), flags)
-                            }
-                        )
-                    }
+            // ---- hero (slot 0)
+            val h = slots[0]
+            h.bg?.let {
+                v.setInt(it, "setColorFilter", theme.card)
+                v.setInt(it, "setImageAlpha", theme.cardAlpha)
+            }
+            v.setTextColor(h.title, theme.text)
+            h.text?.let { v.setTextColor(it, theme.sub) }
+            v.setViewVisibility(h.done, View.GONE)
+            v.setOnClickPendingIntent(h.row, briefIntent(context, WidgetCodes.of(id, 0), flags))
+            when (hero) {
+                WidgetLook.Hero.ITEM -> {
+                    val line = face.lines[0]
+                    val eb = WidgetLook.eyebrow(line.band, line.dueAt, now, offset)
+                    heroText(v, h, theme,
+                        context.getString(when (eb) {
+                            WidgetLook.Eyebrow.OVERDUE -> R.string.widget_eyebrow_overdue
+                            WidgetLook.Eyebrow.NEXT -> R.string.widget_eyebrow_next
+                            WidgetLook.Eyebrow.COMING_UP -> R.string.widget_eyebrow_coming_up
+                            WidgetLook.Eyebrow.ANYTIME -> R.string.widget_eyebrow_anytime
+                        }),
+                        eb == WidgetLook.Eyebrow.OVERDUE,
+                        line.title,
+                        listOf(line.mark, line.text).filter { it.isNotBlank() }.joinToString(" · "))
+                    bindTap(context, v, h.row, id, 0, line, flags)
+                    bindDone(context, v, h.done, id, 0, line, actors, theme, flags)
                 }
+                WidgetLook.Hero.STALE -> heroText(v, h, theme,
+                    nameOf(context, stale!!.clientId), true,
+                    context.getString(R.string.widget_stale_title,
+                        android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(stale.since))),
+                    context.getString(R.string.widget_stale_meta))
+                WidgetLook.Hero.CLEAR_REVIEW -> heroText(v, h, theme,
+                    context.getString(R.string.widget_status_clear), false,
+                    context.getString(R.string.widget_clear_title),
+                    context.resources.getQuantityString(R.plurals.widget_clear_review, review, review))
+                WidgetLook.Hero.CLEAR -> heroText(v, h, theme,
+                    context.getString(R.string.widget_status_clear), false,
+                    context.getString(R.string.widget_clear_title),
+                    if (openOther > 0) context.resources.getQuantityString(R.plurals.widget_clear_open, openOther, openOther)
+                    else context.getString(R.string.widget_clear_nothing))
+                WidgetLook.Hero.EMPTY -> heroText(v, h, theme,
+                    context.getString(R.string.widget_eyebrow_preview), false,
+                    context.getString(R.string.widget_empty_title),
+                    context.getString(R.string.widget_empty_meta))
+            }
 
-                foldId?.let { fold ->
-                    val claim = face.fold
-                    if (claim == null) {
-                        v.setViewVisibility(fold, View.GONE)
-                    } else {
-                        v.setViewVisibility(fold, View.VISIBLE)
-                        v.setTextViewText(fold, foldText(context, claim))
-                    }
+            // ---- strip
+            if (strip != null) v.setImageViewBitmap(R.id.widgetStrip, strip)
+
+            // ---- compact rows
+            slots.drop(1).forEachIndexed { i, slot ->
+                val line = rowLines.getOrNull(i)
+                if (line == null) {
+                    v.setViewVisibility(slot.row, View.GONE)
+                    return@forEachIndexed
+                }
+                v.setViewVisibility(slot.row, View.VISIBLE)
+                v.setTextViewText(slot.title, line.title)
+                v.setTextColor(slot.title, theme.text)
+                slot.mark?.let {
+                    v.setTextViewText(it, line.mark)
+                    v.setTextColor(it, if (line.band == BriefPolicy.Band.OVERDUE) theme.hot else theme.sub)
+                }
+                slot.dot?.let { v.setInt(it, "setColorFilter", WidgetLook.kindColor(WidgetLook.kind(line.kind), theme.dark)) }
+                bindTap(context, v, slot.row, id, i + 1, line, flags)
+                bindDone(context, v, slot.done, id, i + 1, line, actors, theme, flags)
+            }
+
+            // ---- footer: what is not on screen
+            foldId?.let { fold ->
+                val shown = (if (hero == WidgetLook.Hero.ITEM) 1 else 0) + minOf(rowLines.size, slots.size - 1)
+                val more = (face.total - shown).coerceAtLeast(0)
+                val parts = listOfNotNull(
+                    more.takeIf { it > 0 }?.let { context.getString(R.string.widget_fold_more, it) },
+                    review.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.widget_fold_review, it, it) },
+                    openOther.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.widget_fold_open, it, it) }
+                )
+                v.setTextColor(fold, theme.sub)
+                if (parts.isEmpty()) v.setViewVisibility(fold, View.GONE)
+                else {
+                    v.setViewVisibility(fold, View.VISIBLE)
+                    v.setTextViewText(fold, parts.joinToString(" · "))
                 }
             }
             mgr.updateAppWidget(id, v)
         }
-
-        // Having drawn for this instant, arrange to draw again at the next
-        // one that looks different. See BriefClock: with updatePeriodMillis
-        // at 0 and no alarm, the widget's urgency was whatever the last
-        // posting app left behind, hours or days ago.
         BriefWidgets.scheduleNextChange(context, sections, now, offset)
     }
 
-    /** Opens the full brief, the gesture the header and empty rows keep. */
+    private fun heroText(
+        v: RemoteViews, h: Slot, t: WidgetLook.Theme,
+        eyebrow: String, hot: Boolean, title: String, meta: String
+    ) {
+        v.setTextViewText(R.id.widgetEyebrow, eyebrow)
+        v.setTextColor(R.id.widgetEyebrow, if (hot) t.hot else t.accent)
+        v.setTextViewText(h.title, title)
+        h.text?.let {
+            v.setTextViewText(it, meta)
+            v.setViewVisibility(it, if (meta.isBlank()) View.GONE else View.VISIBLE)
+        }
+    }
+
+    /** A row's tap: the item's own link when it has one, else the full brief. */
+    private fun bindTap(context: Context, v: RemoteViews, view: Int, id: Int, slot: Int, line: BriefRender.Line, flags: Int) {
+        val link = BriefJson.safeLinkOrNull(line.link)
+        v.setOnClickPendingIntent(view,
+            if (link != null) PendingIntent.getActivity(
+                context, WidgetCodes.of(id, slot),
+                Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                flags
+            ) else briefIntent(context, WidgetCodes.of(id, slot), flags))
+    }
+
+    /**
+     * Done, for items whose app collects verbs. A broadcast, its own request
+     * code per widget and slot, and a data URI naming the item: Android
+     * ignores extras when matching PendingIntents, so without the URI two
+     * rows' Done would collapse into one.
+     */
+    private fun bindDone(
+        context: Context, v: RemoteViews, view: Int, id: Int, slot: Int,
+        line: BriefRender.Line, actors: Set<String>, t: WidgetLook.Theme, flags: Int
+    ) {
+        val itemId = line.id
+        if (itemId == null || line.clientId !in actors) {
+            v.setViewVisibility(view, View.GONE)
+            return
+        }
+        v.setViewVisibility(view, View.VISIBLE)
+        v.setInt(view, "setColorFilter", t.accent)
+        v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(
+            context, WidgetCodes.of(id, slot),
+            Intent(context, BriefActionReceiver::class.java)
+                .setAction(BriefActionReceiver.ACTION)
+                .setData(Uri.parse("medha-brief://act/" + Uri.encode(line.clientId) + "/" + Uri.encode(itemId)))
+                .putExtra(BriefActionReceiver.EXTRA_CLIENT, line.clientId)
+                .putExtra(BriefActionReceiver.EXTRA_ITEM, itemId)
+                .putExtra(BriefActionReceiver.EXTRA_VERB, BriefVerbs.DONE)
+                .putExtra(BriefActionReceiver.EXTRA_ORIGIN, "widget"),
+            flags
+        ))
+    }
+
+    private fun nameOf(context: Context, clientId: String): String = runCatching {
+        com.adabala.medha.auth.ClientRegistry.get(context).unordered()
+            .firstOrNull { it.id == clientId }?.name?.trim()?.ifBlank { null }
+    }.getOrNull() ?: clientId
+
+    /** Opens the full brief, the gesture the background and message heroes keep. */
     private fun briefIntent(context: Context, code: Int, flags: Int): PendingIntent =
         PendingIntent.getActivity(
             context, code,
@@ -314,16 +350,6 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             flags
         )
-
-    private fun foldText(context: Context, fold: BriefRender.Fold): String = when (fold) {
-        is BriefRender.Fold.Overdue ->
-            context.getString(R.string.widget_fold_overdue, fold.more, fold.overdue)
-        is BriefRender.Fold.Soon ->
-            context.getString(R.string.widget_fold_soon, fold.more, fold.soon)
-        is BriefRender.Fold.Clear ->
-            context.getString(R.string.widget_fold_clear, fold.more)
-    }
-
 }
 
 /**
@@ -335,79 +361,35 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
  */
 class MedhaWidgetProvider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x2
-    override val orbitDp = 104
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetRowBg1, R.id.widgetTile1, R.id.widgetIcon1,
-            R.id.widgetTitle1, R.id.widgetText1, R.id.widgetPill1, R.id.widgetMark1),
-        Slot(R.id.widgetRow2, R.id.widgetRowBg2, R.id.widgetTile2, R.id.widgetIcon2,
-            R.id.widgetTitle2, R.id.widgetText2, R.id.widgetPill2, R.id.widgetMark2),
-        Slot(R.id.widgetRow3, R.id.widgetRowBg3, R.id.widgetTile3, R.id.widgetIcon3,
-            R.id.widgetTitle3, R.id.widgetText3, R.id.widgetPill3, R.id.widgetMark3)
+        Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetDone1, text = R.id.widgetText1, bg = R.id.widgetRowBg1),
+        Slot(R.id.widgetRow2, R.id.widgetTitle2, R.id.widgetDone2, mark = R.id.widgetMark2, dot = R.id.widgetDot2),
+        Slot(R.id.widgetRow3, R.id.widgetTitle3, R.id.widgetDone3, mark = R.id.widgetMark3, dot = R.id.widgetDot3)
     )
 }
 
-/** 2x2 — the next thing, and nothing else. No footer: there is no room. */
+/** 2x2 — the next thing, and nothing else. */
 class MedhaWidget2x2Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_2x2
-    override val orbitDp = 64
-    override val foldId: Int? = null
+    override val hasStrip = false
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetRowBg1, R.id.widgetTile1, R.id.widgetIcon1,
-            R.id.widgetTitle1, R.id.widgetText1, R.id.widgetPill1, R.id.widgetMark1)
+        Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetDone1, text = R.id.widgetText1, bg = R.id.widgetRowBg1)
     )
 }
 
-/** 4x4 — the horizon. */
+/** 4x4 — the day, and what is behind it. */
 class MedhaWidget4x4Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x4
-    override val orbitDp = 116
-    // Count comes from BriefRender, not a literal: the layout, the
-    // capacity and this list are three statements of one number, and
-    // check_widget_wiring.py compares all three.
-    override val slots = (1..BriefRender.ROWS_4X4).map { n ->
-        Slot(
-            ROW_IDS[n - 1], BG_IDS[n - 1], TILE_IDS[n - 1], ICON_IDS[n - 1],
-            TITLE_IDS[n - 1], TEXT_IDS[n - 1], PILL_IDS[n - 1], MARK_IDS[n - 1]
-        )
-    }
-
-    private companion object {
-        // Listed rather than resolved by name: R.id lookup by string needs
-        // Resources.getIdentifier, which R8 cannot see through and which
-        // fails silently in a minified release build.
-        val ROW_IDS = intArrayOf(
-            R.id.widgetRow1, R.id.widgetRow2, R.id.widgetRow3, R.id.widgetRow4,
-            R.id.widgetRow5, R.id.widgetRow6, R.id.widgetRow7
-        )
-        val BG_IDS = intArrayOf(
-            R.id.widgetRowBg1, R.id.widgetRowBg2, R.id.widgetRowBg3, R.id.widgetRowBg4,
-            R.id.widgetRowBg5, R.id.widgetRowBg6, R.id.widgetRowBg7
-        )
-        val TILE_IDS = intArrayOf(
-            R.id.widgetTile1, R.id.widgetTile2, R.id.widgetTile3, R.id.widgetTile4,
-            R.id.widgetTile5, R.id.widgetTile6, R.id.widgetTile7
-        )
-        val PILL_IDS = intArrayOf(
-            R.id.widgetPill1, R.id.widgetPill2, R.id.widgetPill3, R.id.widgetPill4,
-            R.id.widgetPill5, R.id.widgetPill6, R.id.widgetPill7
-        )
-        val ICON_IDS = intArrayOf(
-            R.id.widgetIcon1, R.id.widgetIcon2, R.id.widgetIcon3, R.id.widgetIcon4,
-            R.id.widgetIcon5, R.id.widgetIcon6, R.id.widgetIcon7
-        )
-        val TITLE_IDS = intArrayOf(
-            R.id.widgetTitle1, R.id.widgetTitle2, R.id.widgetTitle3, R.id.widgetTitle4,
-            R.id.widgetTitle5, R.id.widgetTitle6, R.id.widgetTitle7
-        )
-        val TEXT_IDS = intArrayOf(
-            R.id.widgetText1, R.id.widgetText2, R.id.widgetText3, R.id.widgetText4,
-            R.id.widgetText5, R.id.widgetText6, R.id.widgetText7
-        )
-        val MARK_IDS = intArrayOf(
-            R.id.widgetMark1, R.id.widgetMark2, R.id.widgetMark3, R.id.widgetMark4,
-            R.id.widgetMark5, R.id.widgetMark6, R.id.widgetMark7
-        )
-    }
+    override val foldId: Int? = R.id.widgetFold
+    override val slots = listOf(
+        Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetDone1, text = R.id.widgetText1, bg = R.id.widgetRowBg1),
+        Slot(R.id.widgetRow2, R.id.widgetTitle2, R.id.widgetDone2, mark = R.id.widgetMark2, dot = R.id.widgetDot2),
+        Slot(R.id.widgetRow3, R.id.widgetTitle3, R.id.widgetDone3, mark = R.id.widgetMark3, dot = R.id.widgetDot3),
+        Slot(R.id.widgetRow4, R.id.widgetTitle4, R.id.widgetDone4, mark = R.id.widgetMark4, dot = R.id.widgetDot4),
+        Slot(R.id.widgetRow5, R.id.widgetTitle5, R.id.widgetDone5, mark = R.id.widgetMark5, dot = R.id.widgetDot5),
+        Slot(R.id.widgetRow6, R.id.widgetTitle6, R.id.widgetDone6, mark = R.id.widgetMark6, dot = R.id.widgetDot6),
+        Slot(R.id.widgetRow7, R.id.widgetTitle7, R.id.widgetDone7, mark = R.id.widgetMark7, dot = R.id.widgetDot7)
+    )
 }
 
 /**

@@ -98,6 +98,10 @@ object BriefLife {
                 .putString(KEY_BEATS, BriefLiveness.encode(after)).apply()
         }
         scheduleStaleRedraw(context)
+        // Alarms do not survive a restart and Medha has no boot receiver; the
+        // first beat after the server comes back re-arms them (and shows any
+        // that came due meanwhile).
+        reschedule(context)
         if (wasStale) BriefWidgets.refresh(context)
     }
 
@@ -133,7 +137,13 @@ object BriefLife {
 
     // ------------------------------------------------------------ alerts
 
-    /** Wake once, for the earliest pending alert. Exact where the phone allows it. */
+    /**
+     * Wake once, for the earliest pending alert. Inexact-but-allowed-while-idle
+     * rather than exact: an exact alarm needs a permission Medha does not ask
+     * for (docs/PLAY-PROTECT.md), and an alert set 30 minutes ahead arriving a
+     * few minutes late is still on time. It may wake the phone: showing a
+     * reminder is what the wake is for.
+     */
     fun reschedule(context: Context) = runCatching {
         val now = System.currentTimeMillis()
         val pending = MedhaDatabase.get(context).alertsAll().map { AlertPlan.Pending(it.clientId, it.id, it.at) }
@@ -141,12 +151,7 @@ object BriefLife {
         val pi = PendingIntent.getBroadcast(
             context, 7302, Intent(context, AlertReceiver::class.java).setAction(AlertReceiver.ACTION_ALERT), flags())
         val next = AlertPlan.nextWake(pending, now)
-        when {
-            next == null -> am.cancel(pi)
-            Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms() ->
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
-            else -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
-        }
+        if (next == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
         if (AlertPlan.due(pending, now).isNotEmpty()) fire(context)
     }
 

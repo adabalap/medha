@@ -6,8 +6,9 @@ import android.content.Intent
 
 /**
  * Wakes for three things: a scheduled alert is due, the brief has just gone
- * stale (redraw so the widget says so), or the phone restarted / Medha was
- * updated -- both of which drop every alarm, so they are set again here.
+ * stale (redraw so the widget says so), or Medha was updated, which drops
+ * its alarms, so they are set again here. (A restart is covered by the first
+ * heartbeat after Medha's server starts; see BriefLife.beat.)
  */
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -18,7 +19,7 @@ class AlertReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_ALERT -> BriefLife.fire(app)
                     ACTION_STALE -> BriefWidgets.refresh(app)
-                    Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                    Intent.ACTION_MY_PACKAGE_REPLACED -> {
                         BriefLife.reschedule(app)
                         BriefWidgets.refresh(app)
                     }
