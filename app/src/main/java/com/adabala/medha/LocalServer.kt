@@ -330,7 +330,12 @@ data class Obligation(
      * which is the same for every row you send, and so says nothing. A value
      * more than a few minutes in the future is ignored.
      */
-    val since: Long? = null
+    val since: Long? = null,
+    /**
+     * v0.28.0: who or what this waits on ("Ravi", "the bank"), if anyone.
+     * The brief screen groups these under Waiting on others. Clipped to 60.
+     */
+    val waitingOn: String? = null
 )
 
 @Serializable
@@ -1937,7 +1942,8 @@ class LocalServer(
                                 id = BriefIntake.idOrNull(o.id),
                                 state = BriefPolicy.stateOrNull(o.state),
                                 committed = o.committed,
-                                since = BriefIntake.sinceOrNull(o.since, System.currentTimeMillis())
+                                since = BriefIntake.sinceOrNull(o.since, System.currentTimeMillis()),
+                                waitingOn = o.waitingOn?.trim()?.take(60)?.ifBlank { null }
                             )
                         }
                     } else {

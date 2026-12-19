@@ -466,6 +466,8 @@ Licensed under the terms in the project repository.</string>
     <string name="brief_snooze_tomorrow">Snooze: tomorrow morning</string>
     <string name="brief_snooze_weekend">Snooze: the weekend</string>
     <string name="brief_to_review">To review · %1$s</string>
+    <string name="brief_waiting_header">Waiting on others</string>
+    <string name="brief_waiting_on">Waiting on %1$s</string>
     <string name="brief_done_toast">Done. %1$s will update shortly.</string>
     <string name="brief_snoozed_toast">Snoozed until %1$s</string>
     <string name="brief_not_task_toast">Marked as not a task</string>

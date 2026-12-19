@@ -205,7 +205,9 @@ object BriefPolicy {
          * Null for everything Medha read off the shade, whose own post time
          * is already the right answer.
          */
-        val since: Long? = null
+        val since: Long? = null,
+        /** Who or what this waits on, if the client said (v0.28.0). */
+        val waitingOn: String? = null
      ) {
         /** True when the client has said this obligation no longer stands. */
         val settled: Boolean get() = state == STATE_DONE || state == STATE_CANCELLED
@@ -239,7 +241,9 @@ object BriefPolicy {
         /** [Item.committed]: a person committed to this; an app did not. */
         val committed: Boolean = true,
         /** [Item.since]: when the obligation began, if the client said. */
-        val since: Long? = null
+        val since: Long? = null,
+        /** [Item.waitingOn]. */
+        val waitingOn: String? = null
     ) {
         /** True when the client has said this obligation no longer stands. */
         val settled: Boolean get() = state == STATE_DONE || state == STATE_CANCELLED
@@ -568,7 +572,8 @@ object BriefPolicy {
         id = item.id,
         state = item.state,
         committed = item.committed,
-        since = item.since
+        since = item.since,
+        waitingOn = item.waitingOn
     )
 
     /**

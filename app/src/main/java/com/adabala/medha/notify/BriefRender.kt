@@ -127,7 +127,9 @@ object BriefRender {
          * [dueAt] is null. Without it either the double tap duplicates or
          * the second week's list is silently refused.
          */
-        val postedAt: Long? = null
+        val postedAt: Long? = null,
+        /** [BriefPolicy.Row.waitingOn]: who this waits on; the brief screen groups by it. */
+        val waitingOn: String? = null
     )
 
     /**
@@ -208,7 +210,8 @@ object BriefRender {
         dueInferred = row.dueInferred,
         link = row.link,
         id = row.id,
-        postedAt = row.updatedAt
+        postedAt = row.updatedAt,
+        waitingOn = row.waitingOn
     )
 
     /**

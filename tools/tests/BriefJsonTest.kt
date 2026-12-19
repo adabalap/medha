@@ -91,6 +91,10 @@ fun main() {
             Item("main green", "4m 12s"), Item("release red", "test failure")))
     )
     val round = BriefJson.parse(BriefJson.encode(original), NOW)
+    // v0.28.0: who an item waits on survives storage; absent stays absent.
+    val waits = BriefJson.parse(BriefJson.encode(listOf(Section("qs", NOW - 1, NOW + DAY,
+        listOf(Item("Form", "", waitingOn = "Ravi"), Item("Plain", ""))))), NOW)
+    eq("waitingOn survives a round trip", waits[0].items.map { it.waitingOn }, listOf("Ravi", null))
     eq("section count", round.size, 2)
     eq("client ids", round.map { it.clientId }.toSet(), setOf("journal", "builds"))
     eq("timestamps survive", round.map { it.updatedAt }.toSet(),

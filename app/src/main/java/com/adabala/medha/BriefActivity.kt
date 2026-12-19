@@ -200,7 +200,10 @@ class BriefActivity : AppCompatActivity() {
         // and the list is already banded, so the groups come out urgent
         // first without a second sort.
         val origins = face.lines.map { originOf(it) }.distinct().size
-        face.lines.groupBy { it.band }.forEach { (band, lines) ->
+        // Waiting on someone else is a different kind of "to do": you chase,
+        // you do not do. Pulled out of the urgency bands into its own group.
+        val (waiting, mine) = face.lines.partition { it.waitingOn != null }
+        mine.groupBy { it.band }.forEach { (band, lines) ->
             container.addView(bandHeader(band, lines.size, container))
             // Attribute when more than one ORIGIN is on screen, not more
             // than one client. Every notification-sourced row shares the
@@ -210,8 +213,26 @@ class BriefActivity : AppCompatActivity() {
             container.addView(bandCard(lines, origins > 1, container))
         }
 
+        if (waiting.isNotEmpty()) {
+            container.addView(waitingHeader(waiting.size, container))
+            container.addView(bandCard(waiting.map { l ->
+                val who = getString(R.string.brief_waiting_on, l.waitingOn)
+                l.copy(text = if (l.text.isBlank()) who else "$who · ${l.text}")
+            }, origins > 1, container))
+        }
+
         renderOpenItems(open, now, offset, container)
     }
+
+    private fun waitingHeader(count: Int, parent: ViewGroup): View =
+        layoutInflater.inflate(R.layout.item_brief_band, parent, false).apply {
+            findViewById<TextView>(R.id.bandLabel).also {
+                it.setText(R.string.brief_waiting_header)
+                it.setTextColor(getColor(R.color.band_later))
+            }
+            findViewById<TextView>(R.id.bandCount).text = getString(R.string.band_count, count)
+            findViewById<View>(R.id.bandDismiss).visibility = View.GONE
+        }
 
     /**
      * The leftovers, bucketed by the app that produced them.

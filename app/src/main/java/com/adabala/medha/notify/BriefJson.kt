@@ -146,7 +146,8 @@ object BriefJson {
                 committed = o.optBoolean("committed", true),
                 // v0.23.0. Absent before it, and from v1 clients and the
                 // listener, all of which leave the mark on the post time.
-                since = o.optLong("since", 0L).takeIf { it > 0L }
+                since = o.optLong("since", 0L).takeIf { it > 0L },
+                waitingOn = o.optString("waitingOn", "").ifBlank { null }
             )
         }
         return out
@@ -171,6 +172,7 @@ object BriefJson {
                 // right answer for everything a client posted.
                 if (!i.committed) o.put("committed", false)
                 if (i.since != null) o.put("since", i.since)
+                if (i.waitingOn != null) o.put("waitingOn", i.waitingOn)
                 items.put(o)
             }
             arr.put(
