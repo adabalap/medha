@@ -19,14 +19,19 @@
     <TextView android:id="@+id/widgetHeadline"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:fontFamily="sans-serif-medium"
-        android:textSize="21sp" android:textColor="#14213D" android:letterSpacing="-0.01"
+        android:textSize="20sp" android:textColor="#14213D" android:letterSpacing="-0.01"
         android:maxLines="2" android:ellipsize="end" android:text="@string/widget_preview_headline" />
     <TextView android:id="@+id/widgetSub"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:textSize="13sp" android:textColor="#46516D"
-        android:lineSpacingMultiplier="1.1" android:maxLines="2" android:ellipsize="end"
+        android:lineSpacingMultiplier="1.1" android:maxLines="1" android:ellipsize="end"
+        android:visibility="gone"
         android:text="@string/widget_preview_sub" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <ImageView android:id="@+id/widgetDay"
+        android:layout_width="match_parent" android:layout_height="24dp"
+        android:layout_marginTop="8dp" android:scaleType="fitCenter"
+        android:src="@drawable/wp_day_preview" android:contentDescription="@null" />
     <FrameLayout android:id="@+id/widgetRow1"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="6dp">
@@ -35,7 +40,7 @@
             android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/wp_card" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical"
-            android:paddingStart="14dp" android:paddingEnd="5dp" android:paddingTop="5dp" android:paddingBottom="5dp">
+            android:paddingStart="14dp" android:paddingEnd="4dp" android:paddingTop="4dp" android:paddingBottom="4dp">
             <TextView android:id="@+id/widgetMark1"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginEnd="10dp" android:fontFamily="sans-serif-medium"
@@ -45,7 +50,7 @@
                 android:fontFamily="sans-serif-medium" android:textSize="13.5sp" android:textColor="#14213D"
                 android:maxLines="1" android:ellipsize="end" android:text="@string/widget_preview_title" />
             <ImageView android:id="@+id/widgetDone1"
-                android:layout_width="38dp" android:layout_height="38dp" android:layout_marginStart="4dp"
+                android:layout_width="34dp" android:layout_height="34dp" android:layout_marginStart="4dp"
                 android:padding="5dp" android:src="@drawable/wp_check"
                 android:contentDescription="@string/brief_act_done" android:visibility="gone" />
         </LinearLayout>

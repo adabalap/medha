@@ -396,11 +396,6 @@ Licensed under the terms in the project repository.</string>
     <string name="status_no_model">No model chosen yet. Tap below to pick a .litertlm file.</string>
     <string name="add_client">Add an API client</string>
     <!-- Orbit ring on the brief -->
-    <string name="orbit_left_today">left today</string>
-    <string name="orbit_overdue">overdue</string>
-    <string name="orbit_clear">all clear today</string>
-    <string name="orbit_later">%1$d later or undated</string>
-    <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
     <!-- Widget (v0.29.0): the headline and sentence come from BriefStory; these are the frame. -->
     <string name="widget_preview_headline">Free until 4 PM</string>
     <string name="widget_preview_sub">Then sign the lease at 4 and pick up the parcel by 7.</string>
@@ -431,6 +426,7 @@ Licensed under the terms in the project repository.</string>
     <string name="brief_act_snooze">Snooze</string>
     <string name="brief_act_not_task">Not a task</string>
     <string name="brief_act_accept">Accept</string>
+    <string name="brief_act_keep">Keep</string>
     <string name="brief_act_open">Open</string>
     <string name="brief_snooze_later">Snooze: later today</string>
     <string name="brief_snooze_tomorrow">Snooze: tomorrow morning</string>

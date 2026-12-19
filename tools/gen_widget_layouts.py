@@ -3,11 +3,14 @@
 Writes the brief widget's layouts (2x2, 4x2, 4x4) and the per-palette panel
 drawables, from one template and from the palettes in WidgetLook.kt.
 
-v0.29.0 design, top to bottom: the brand and the date; a headline that sums
-up the moment and one sentence of what follows (BriefStory); the next thing
-as a pill with its time and a Done check (widgetRow1, so the row counts
-BriefRender and check_widget_wiring.py compare still hold); on the 4x4, five
-more rows and a footer.
+v0.30.0 design, top to bottom: the brand and the date; a headline that sums
+up the moment and one sentence of what follows (BriefStory); the day line
+(widgetDay: today as a thread with the quicksilver bead at now, drawn by
+ui/DayLinePainter into a bitmap); the next thing as a pill with its time and
+a Done check (widgetRow1, so the row counts BriefRender and
+check_widget_wiring.py compare still hold); on the 4x4, five more rows and a
+footer. Free height collects ABOVE the day line, so the line and the pill sit
+on the bottom edge like an instrument rather than floating in a gap.
 
 Palettes live once, in WidgetLook.kt: this writes each panel gradient from
 them (three stops where a palette has panelMid). Wallpaper also gets a
@@ -64,7 +67,14 @@ def top():
     </LinearLayout>'''
 
 
-def story(head_sp, head_lines, sub_sp, sub_lines):
+def day(height_dp, top_dp):
+    return f'''<ImageView android:id="@+id/widgetDay"
+        android:layout_width="match_parent" android:layout_height="{height_dp}dp"
+        android:layout_marginTop="{top_dp}dp" android:scaleType="fitCenter"
+        android:src="@drawable/wp_day_preview" android:contentDescription="@null" />'''
+
+
+def story(head_sp, head_lines, sub_sp, sub_lines, sub_shown=True):
     return f'''<TextView android:id="@+id/widgetHeadline"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:fontFamily="sans-serif-medium"
@@ -74,6 +84,7 @@ def story(head_sp, head_lines, sub_sp, sub_lines):
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:textSize="{sub_sp}sp" android:textColor="{SUB}"
         android:lineSpacingMultiplier="1.1" android:maxLines="{sub_lines}" android:ellipsize="end"
+        android:visibility="{'visible' if sub_shown else 'gone'}"
         android:text="@string/widget_preview_sub" />'''
 
 
@@ -91,7 +102,7 @@ def pill(top_dp, with_more=True):
             android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/wp_card" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical"
-            android:paddingStart="14dp" android:paddingEnd="5dp" android:paddingTop="5dp" android:paddingBottom="5dp">
+            android:paddingStart="14dp" android:paddingEnd="4dp" android:paddingTop="4dp" android:paddingBottom="4dp">
             <TextView android:id="@+id/widgetMark1"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginEnd="10dp" android:fontFamily="sans-serif-medium"
@@ -101,7 +112,7 @@ def pill(top_dp, with_more=True):
                 android:fontFamily="sans-serif-medium" android:textSize="13.5sp" android:textColor="{TEXT}"
                 android:maxLines="1" android:ellipsize="end" android:text="@string/widget_preview_title" />{more}
             <ImageView android:id="@+id/widgetDone1"
-                android:layout_width="38dp" android:layout_height="38dp" android:layout_marginStart="4dp"
+                android:layout_width="34dp" android:layout_height="34dp" android:layout_marginStart="4dp"
                 android:padding="5dp" android:src="@drawable/wp_check"
                 android:contentDescription="@string/brief_act_done" android:visibility="gone" />
         </LinearLayout>
@@ -153,15 +164,17 @@ def root(body):
 
 def w2x2():
     return root(f'''{top()}
-    {story(21, 2, 13, 2)}
+    {story(20, 2, 13, 1, sub_shown=False)}
     {SPACER}
+    {day(24, 8)}
     {pill(6, with_more=False)}''')
 
 
 def w4x2():
     return root(f'''{top()}
-    {story(26, 1, 14, 2)}
+    {story(24, 1, 14, 1)}
     {SPACER}
+    {day(24, 8)}
     {pill(8)}''')
 
 
@@ -171,7 +184,8 @@ def w4x4():
             + "".join(row(i) for i in range(2, 7)) + "\n    </LinearLayout>")
     return root(f'''{top()}
     {story(28, 2, 14.5, 2)}
-    {pill(12, with_more=False)}
+    {day(34, 14)}
+    {pill(10, with_more=False)}
     {rows}
     {FOLD}''')
 

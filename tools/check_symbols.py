@@ -116,7 +116,7 @@ EXPECTED_COLLISIONS = {
 # case where a project name genuinely shadows a Kotlin one.
 BUILTIN = _names("""getColor
 listOfNotNull
-goAsync setAndAllowWhileIdle addExtras
+goAsync setAndAllowWhileIdle addExtras setLayerType setShadowLayer clearShadowLayer setImageViewBitmap
 
 invalidate compareBy
 sin cos tan asin acos atan atan2 sqrt cbrt exp ln log log10 log2 hypot floor ceil sign truncate

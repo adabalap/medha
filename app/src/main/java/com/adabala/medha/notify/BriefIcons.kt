@@ -43,15 +43,8 @@ object BriefIcons {
         "event" -> R.drawable.tile_event
         "alert" -> R.drawable.tile_alert
         "done" -> R.drawable.tile_done
+        "nudge" -> R.drawable.tile_nudge
         else -> R.drawable.tile_note
-    }
-
-    /** The wash behind the countdown. Same rule, same colours. */
-    fun pill(band: BriefPolicy.Band?): Int = when (band) {
-        BriefPolicy.Band.OVERDUE -> R.drawable.pill_overdue
-        BriefPolicy.Band.SOON -> R.drawable.pill_soon
-        BriefPolicy.Band.LATER -> R.drawable.pill_later
-        null -> R.drawable.pill_none
     }
 
     fun labelColor(band: BriefPolicy.Band?): Int = when (band) {
@@ -73,6 +66,7 @@ object BriefIcons {
         "event" -> R.drawable.ic_kind_event
         "alert" -> R.drawable.ic_kind_alert
         "done" -> R.drawable.ic_kind_done
+        "nudge" -> R.drawable.ic_kind_nudge
         else -> R.drawable.ic_kind_note
     }
 }

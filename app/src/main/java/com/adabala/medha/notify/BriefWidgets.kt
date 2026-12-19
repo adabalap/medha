@@ -14,6 +14,7 @@ import android.widget.RemoteViews
 import androidx.preference.PreferenceManager
 import com.adabala.medha.BriefActivity
 import com.adabala.medha.R
+import com.adabala.medha.ui.DayLinePainter
 
 /**
  * Medha's brief, on the home screen, in three sizes.
@@ -66,6 +67,12 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
 
     /** "+3" on the pill, for sizes with no footer. */
     protected open val moreId: Int? = null
+
+    /** The day line's hour labels; only the 4x4 has the height. */
+    protected open val dayLabels: Boolean = false
+
+    /** The width to draw the day line for when the launcher has not said (dp). */
+    protected open val defaultWidthDp: Int = 360
 
     /** The pill (bg, no text) or a row (no bg). */
     protected class Slot(
@@ -173,6 +180,14 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         val pill = face.lines.firstOrNull { it.waitingOn == null }
         val rest = face.lines.filter { it !== pill }
 
+        // The day line: the same rule as the headline (DayLine uses
+        // BriefStory.groupOf), drawn once per widget width.
+        val dayLayout = DayLine.layout(things, now, offset)
+        val dayWords = DayLine.describe(dayLayout, BriefStory.clock(now, offset))
+        val density = context.resources.displayMetrics.density
+        val painter = DayLinePainter(theme.text, theme.sub, theme.accent, theme.hot, density,
+            DayLinePainter.font(context), dayLabels)
+
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
 
@@ -187,6 +202,15 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             v.setTextColor(R.id.widgetHeadline, if (story.hot) theme.hot else theme.text)
             v.setTextViewText(R.id.widgetSub, sub)
             v.setTextColor(R.id.widgetSub, theme.sub)
+
+            // ---- the day line, sized to this widget (padding 30dp)
+            runCatching {
+                val wDp = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                    .takeIf { it > 0 } ?: defaultWidthDp
+                v.setImageViewBitmap(R.id.widgetDay, painter.bitmap(
+                    ((wDp - 30) * density).toInt(), (DayLinePainter.heightDp(dayLabels) * density).toInt(), dayLayout))
+                v.setContentDescription(R.id.widgetDay, dayWords)
+            }
 
             // ---- the pill: the next thing, with Done
             val p = slots[0]
@@ -243,7 +267,14 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             ).key == WidgetLook.DAYLIGHT.key) WidgetLook.nextPhaseAt(now, offset) + 1_000L else null
         val soon = things.mapNotNull { it.dueAt }.filter { it - BriefStory.SOON_MS > now }.minOrNull()
             ?.let { it - BriefStory.SOON_MS }
-        BriefWidgets.scheduleNextChange(context, sections, now, offset, listOfNotNull(minute, phase, soon).minOrNull())
+        // The bead walks along the day line: move it every half hour. The
+        // alarm is RTC, not a wakeup, so a sleeping phone is never woken for it.
+        val bead = (now / BEAD_STEP_MS + 1) * BEAD_STEP_MS + 1_000L
+        BriefWidgets.scheduleNextChange(context, sections, now, offset, listOfNotNull(minute, phase, soon, bead).minOrNull())
+    }
+
+    private companion object {
+        const val BEAD_STEP_MS = 30 * 60_000L
     }
 
     /** Title, time and Done for one line, in the palette. */
@@ -344,6 +375,7 @@ class MedhaWidgetProvider : BriefWidgetProvider() {
 /** 2x2 — the headline and the next thing. */
 class MedhaWidget2x2Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_2x2
+    override val defaultWidthDp = 180
     override val slots = listOf(
         Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetMark1, R.id.widgetDone1, bg = R.id.widgetRowBg1)
     )
@@ -353,6 +385,7 @@ class MedhaWidget2x2Provider : BriefWidgetProvider() {
 class MedhaWidget4x4Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x4
     override val foldId: Int? = R.id.widgetFold
+    override val dayLabels = true
     override val slots = listOf(
         Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetMark1, R.id.widgetDone1, bg = R.id.widgetRowBg1),
         Slot(R.id.widgetRow2, R.id.widgetTitle2, R.id.widgetMark2, R.id.widgetDone2),

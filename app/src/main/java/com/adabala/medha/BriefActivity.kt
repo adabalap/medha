@@ -31,7 +31,7 @@ import com.adabala.medha.data.MedhaDatabase
 import com.adabala.medha.diag.Diagnostics
 import com.adabala.medha.notify.BriefPolicy
 import com.adabala.medha.notify.BriefRender
-import com.adabala.medha.notify.OrbitGeometry
+import com.adabala.medha.notify.DayLine
 import com.adabala.medha.notify.BriefTriage
 import com.adabala.medha.notify.NotificationHub
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -60,7 +60,6 @@ class BriefActivity : AppCompatActivity() {
     private lateinit var binding: ActivityBriefBinding
     private val hub by lazy { NotificationHub(applicationContext) }
 
-    private var orbitShown = false
     /** Clients that collect verbs (they send heartbeats); refreshed each render. */
     private var actors: Set<String> = emptySet()
 
@@ -183,9 +182,8 @@ class BriefActivity : AppCompatActivity() {
         binding.briefStorySub.text = sub
         applyDaylight(now, offset)
 
-        // The ring: settle onto it once per opening, then just redraw.
-        binding.briefOrbit.show(OrbitGeometry.layout(face.lines.map { it.dueAt }, now, offset), animate = !orbitShown)
-        orbitShown = true
+        // The day line: the same rule as the headline and the groups below.
+        binding.briefDay.show(DayLine.layout(things, now, offset), BriefStory.clock(now, offset))
         binding.briefEmpty.visibility = if (story.kind == BriefStory.Kind.EMPTY) View.VISIBLE else View.GONE
 
         // ---- the agenda, in groups that each open with a sentence
@@ -350,30 +348,35 @@ class BriefActivity : AppCompatActivity() {
         layoutInflater.inflate(R.layout.item_brief_row, parent, false).apply {
             val itemId = line.id
             if (itemId != null && line.clientId in actors) {
-                val primary = findViewById<ImageButton>(R.id.rowPrimary)
-                val secondary = findViewById<ImageButton>(R.id.rowSecondary)
-                primary.visibility = View.VISIBLE
                 if (review) {
-                    primary.contentDescription = getString(R.string.brief_act_accept)
-                    primary.setOnClickListener { act(line, BriefVerbs.ACCEPT, null) }
-                    secondary.visibility = View.VISIBLE
-                    secondary.setOnClickListener { act(line, BriefVerbs.NOT_TASK, null) }
+                    findViewById<View>(R.id.rowReview).visibility = View.VISIBLE
+                    findViewById<View>(R.id.rowKeep).setOnClickListener { act(line, BriefVerbs.ACCEPT, null) }
+                    findViewById<View>(R.id.rowNotTask).setOnClickListener { act(line, BriefVerbs.NOT_TASK, null) }
                 } else {
-                    primary.setOnClickListener { act(line, BriefVerbs.DONE, null) }
+                    findViewById<ImageButton>(R.id.rowPrimary).also {
+                        it.visibility = View.VISIBLE
+                        it.setOnClickListener { act(line, BriefVerbs.DONE, null) }
+                    }
                 }
                 setOnLongClickListener { showVerbs(line); true }
             }
             findViewById<ImageView>(R.id.rowTile).setImageResource(BriefIcons.tile(line.kind))
-            findViewById<ImageView>(R.id.rowPill).setImageResource(BriefIcons.pill(line.band))
             findViewById<ImageView>(R.id.rowIcon).setImageResource(BriefIcons.icon(line.kind))
             findViewById<TextView>(R.id.rowTitle).text = line.title
             findViewById<TextView>(R.id.rowText).also {
                 it.text = line.text
                 it.visibility = if (line.text.isBlank()) View.GONE else View.VISIBLE
             }
+            // Late by the same rule as the headline and the day line
+            // (BriefStory.late): a bill due today is not late at 2 AM, and a
+            // 9 AM meeting is late at 10 even though its day is today.
+            val late = BriefStory.late(thingOf(line), System.currentTimeMillis(), BriefPolicy.deviceOffset(System.currentTimeMillis()))
             findViewById<TextView>(R.id.rowMark).also {
                 it.text = line.mark
-                it.setTextColor(getColor(BriefIcons.labelColor(line.band)))
+                it.visibility = if (line.mark.isBlank()) View.GONE else View.VISIBLE
+                it.setTextColor(getColor(BriefIcons.labelColor(
+                    if (late) BriefPolicy.Band.OVERDUE
+                    else line.band.takeIf { b -> b != BriefPolicy.Band.OVERDUE })))
             }
             // Attribution only when a second app is writing. With one writer
             // the client id on every line is noise the user already knows.

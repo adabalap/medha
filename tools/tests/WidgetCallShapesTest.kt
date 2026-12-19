@@ -101,7 +101,7 @@ fun main() {
     // ---- an undated line, where the fallback matters ----------------------
     val only = BriefPolicy.put(emptyList(), "a", listOf(BriefPolicy.Item("n", "x")), now)
     val u = BriefRender.face(only, now, offset, BriefRender.ROWS_2X2).lines.first()
-    eq("an undated line falls back to the post age", u.mark, "just now")
+    eq("an undated line with no start shows no mark", u.mark, "")
     eq("and takes the neutral bar", barName(u.band), "bar_none")
 
     // ---- BriefWidgets.refresh() / LocalServer.tzOffset() ------------------

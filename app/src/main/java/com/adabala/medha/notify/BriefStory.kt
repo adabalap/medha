@@ -102,6 +102,20 @@ object BriefStory {
         return if (cut.length >= 6) cut else clean.take(max).trim()
     }
 
+    /**
+     * One item for today, by name: "Tpplay ₹500 due today", "Call Ravi today".
+     * Names it rather than counting it, because "1 thing for today" makes you
+     * open the brief to learn which. Falls back to the count when the title
+     * will not fit a headline.
+     */
+    fun named(t: Thing, max: Int = 34): String {
+        val base = t.title.replace(" · ", " ").trim()
+        val tail = if (t.kind == "bill") " due today" else " today"
+        if (base.length + tail.length <= max) return base + tail
+        val cut = short(base, max - tail.length)
+        return if (cut.length >= 6) cut + tail else "1 thing for today"
+    }
+
     private fun plural(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"
 
     private fun joinAnd(parts: List<String>): String = when (parts.size) {
@@ -138,12 +152,17 @@ object BriefStory {
         }
         val mine = things.filter { it.waitingOn == null }
         val today = day(now, off)
-        val lateOnes = mine.filter { late(it, now, off) }
-        val upcomingTimed = mine.filter { timed(it, off) && it.dueAt!! >= now && day(it.dueAt, off) == today }
-            .sortedBy { it.dueAt }
-        val todayUntimed = mine.filter {
-            !late(it, now, off) && !timed(it, off) && (it.dueAt == null || it.dueInferred || day(it.dueAt, off) == today)
-        }
+        // ONE rule for every surface: groupOf. The headline, the day line,
+        // the brief's groups and the widget rows all sort an item the same
+        // way, so no two of them can disagree about it (v0.30.0: the ring
+        // called a bill due today "overdue" at 2 AM while its row said
+        // "today", and the headline counted an undated nudge "for today").
+        val byGroup = mine.groupBy { groupOf(it, now, off) }
+        val lateOnes = byGroup[Group.NOW].orEmpty()
+        val todayAll = byGroup[Group.TODAY].orEmpty()
+        val upcomingTimed = todayAll.filter { timed(it, off) }.sortedBy { it.dueAt }
+        val todayUntimed = todayAll.filter { !timed(it, off) }
+        val anytime = byGroup[Group.ANYTIME].orEmpty()
 
         if (lateOnes.isNotEmpty()) {
             val n = lateOnes.size
@@ -163,7 +182,7 @@ object BriefStory {
         val next = upcomingTimed.firstOrNull()
         if (next != null) {
             val after = upcomingTimed.drop(1).take(2).map { at(it, off) }
-            val extra = if (todayUntimed.isNotEmpty()) " Plus ${plural(todayUntimed.size, "thing", "things")} any time." else ""
+            val extra = if (todayUntimed.isNotEmpty()) " Plus ${plural(todayUntimed.size, "thing", "things")} any time today." else ""
             val mins = ceil((next.dueAt!! - now) / MIN.toDouble()).toLong()
             return if (next.dueAt - now <= SOON_MS) {
                 Story(Kind.NEXT_SOON,
@@ -177,9 +196,15 @@ object BriefStory {
 
         if (todayUntimed.isNotEmpty()) {
             val n = todayUntimed.size
-            return Story(Kind.TODO, if (n == 1) "1 thing for today" else "$n things for today",
+            val plus = if (anytime.isNotEmpty())
+                " Plus ${plural(anytime.size, "thing", "things")} whenever you have a minute." else ""
+            if (n == 1) {
+                val one = todayUntimed[0]
+                return Story(Kind.TODO, named(one), (if (plus.isEmpty()) "Nothing else today." else plus.trim()))
+            }
+            return Story(Kind.TODO, "$n things for today",
                 joinAnd(todayUntimed.take(2).map { short(it.title, 30) }) +
-                    (if (n > 2) ", and ${n - 2} more." else "."))
+                    (if (n > 2) ", and ${n - 2} more." else ".") + plus)
         }
 
         val tomorrow = mine.filter { it.dueAt != null && !it.dueInferred && day(it.dueAt, off) == today + 1 }
@@ -199,10 +224,13 @@ object BriefStory {
             else -> "All done for today"
         }
         val waiting = things.firstOrNull { it.waitingOn != null }
+        val dated = mine.filter { it.dueAt != null && !it.dueInferred }.minByOrNull { it.dueAt!! }
         val sub = when {
+            anytime.isNotEmpty() -> "${plural(anytime.size, "thing", "things")} whenever you have a minute: " +
+                "${short(anytime[0].title, 30)}."
+            dated != null -> "Next: ${at(dated, off)}, ${relativeDay(dated.dueAt, now, off)}."
             review > 0 -> "${plural(review, "thing", "things")} to review in the brief."
             waiting != null -> "Still waiting on ${waiting.waitingOn} for ${short(waiting.title, 30)}."
-            mine.isNotEmpty() -> "Next: ${at(mine.first(), off)}, ${relativeDay(mine.first().dueAt, now, off)}."
             else -> "Nothing waiting on you."
         }
         return Story(Kind.CLEAR, head, sub)
@@ -232,8 +260,9 @@ object BriefStory {
         Group.WAITING -> who.distinct().let {
             if (it.size == 1) "Waiting on ${it[0]}." else "Waiting on others, $count things."
         }
-        Group.REVIEW -> (if (count == 1) "1 thing to review" else "$count things to review") +
-            (if (app != null) " from $app." else ".")
+        // What it is and what to do, not where it came from.
+        Group.REVIEW -> if (count == 1) "Found 1 possible task. Keep it if it is one."
+            else "Found $count possible tasks. Keep the real ones."
         Group.OTHER -> if (app != null) "From $app." else "From your other apps."
     }
 

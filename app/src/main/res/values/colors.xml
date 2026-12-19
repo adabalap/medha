@@ -124,6 +124,8 @@
     <color name="kind_done">#157A3A</color>          <!-- finished -->
     <color name="kind_done_wash">#14157A3A</color>
     <color name="kind_note">#4A5568</color>          <!-- everything else -->
+    <color name="kind_nudge">#8A6417</color>         <!-- a follow-up gone quiet: calm, not alarming -->
+    <color name="kind_nudge_wash">#148A6417</color>
     <color name="kind_note_wash">#144A5568</color>
 
     <!-- ===================================================================

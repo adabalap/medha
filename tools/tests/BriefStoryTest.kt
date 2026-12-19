@@ -62,12 +62,24 @@ fun main() {
 
     val free = s(listOf(lease, parcel, tickets), at(13, 40))
     check("more than an hour away: free until", free.kind == Kind.FREE_UNTIL && free.headline == "Free until 4 PM", free.headline)
-    check("with the timed ones and the untimed count", free.sub == "Then Sign the lease at 4 PM and Pick up the parcel at 7 PM. Plus 1 thing any time.", free.sub)
+    check("with the timed ones; an undated item is not today's", free.sub == "Then Sign the lease at 4 PM and Pick up the parcel at 7 PM.", free.sub)
+    val freeBill = s(listOf(lease, Thing("Water bill", at(0), "bill")), at(13, 40))
+    check("…and today's untimed ones counted", freeBill.sub == "Then Sign the lease at 4 PM. Plus 1 thing any time today.", freeBill.sub)
     check("free-until may be reworded", free.rewordable)
 
-    val todo = s(listOf(tickets, Thing("Collect the old SIM", null, "note"), Thing("Call mom", null, "note")), at(11))
+    val todo = s(listOf(Thing("Book train tickets", at(0), "date"), Thing("Collect the old SIM", at(0), "date"),
+        Thing("Call mom", at(0), "date"), tickets), at(11))
     check("no times today: a count of what is for today", todo.kind == Kind.TODO && todo.headline == "3 things for today"
-        && todo.sub == "Book train tickets and Collect the old SIM, and 1 more.", todo.sub)
+        && todo.sub == "Book train tickets and Collect the old SIM, and 1 more. Plus 1 thing whenever you have a minute.", todo.sub)
+    val undated = s(listOf(tickets, Thing("Collect the old SIM", null, "note")), at(11))
+    check("undated things are not 'for today' (they are under Whenever in the brief)",
+        undated.kind == Kind.CLEAR && undated.sub == "2 things whenever you have a minute: Book train tickets.", undated.sub)
+    val one = s(listOf(Thing("Tpplay · ₹500", at(0), "bill")), at(2, 26))
+    check("one thing today is named, not counted", one.headline == "Tpplay ₹500 due today" && one.sub == "Nothing else today.", one.toString())
+    check("a non-bill reads 'today'", BriefStory.named(Thing("Call Ravi", at(0), "date")) == "Call Ravi today")
+    check("a long title is cut on a word and keeps 'today'",
+        BriefStory.named(Thing("Submit the quarterly infrastructure review", at(0), "date")).let { it.endsWith(" today") && it.length <= 34 },
+        BriefStory.named(Thing("Submit the quarterly infrastructure review", at(0), "date")))
 
     val tm = s(listOf(Thing("Dentist", at(9, 0, 1), "event"), passport), at(23, 55))
     check("nothing left today, something tomorrow", tm.kind == Kind.TOMORROW && tm.headline == "Clear for today"
@@ -81,7 +93,8 @@ fun main() {
     check("never heard and nothing posted: how to start, never 'clear'",
         s(emptyList(), at(10), heard = false).kind == Kind.EMPTY)
     check("waiting items never lead the headline", s(listOf(form, lease), at(13, 40)).headline == "Free until 4 PM")
-    check("a guessed date is never a commitment", s(listOf(Thing("Maybe call", at(9), "event", dueInferred = true)), at(13)).kind == Kind.TODO)
+    check("a guessed date is never a commitment (not late, not today)",
+        s(listOf(Thing("Maybe call", at(9), "event", dueInferred = true)), at(13)).kind == Kind.CLEAR)
 
     // ---- brief screen groups and leads
     check("groups: late, today, week, later, anytime, waiting",
@@ -90,7 +103,9 @@ fun main() {
     check("leads read as sentences", BriefStory.lead(Group.NOW, 1) == "Needs you now." && BriefStory.lead(Group.TODAY, 2) == "Today, 2 things.")
     check("waiting on one person names them", BriefStory.lead(Group.WAITING, 2, listOf("Ravi", "Ravi")) == "Waiting on Ravi.")
     check("waiting on several does not", BriefStory.lead(Group.WAITING, 2, listOf("Ravi", "the bank")) == "Waiting on others, 2 things.")
-    check("review names the app", BriefStory.lead(Group.REVIEW, 3, app = "Quicksilver") == "3 things to review from Quicksilver.")
+    check("review says what it is and what to do, not which app",
+        BriefStory.lead(Group.REVIEW, 3, app = "Quicksilver") == "Found 3 possible tasks. Keep the real ones." &&
+            BriefStory.lead(Group.REVIEW, 1) == "Found 1 possible task. Keep it if it is one.")
 
     println("BriefStoryTest: ${total - failures}/$total passed")
     if (failures > 0) kotlin.system.exitProcess(1)

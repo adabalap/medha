@@ -379,7 +379,8 @@ fun main() {
     eq("an unknown kind is dropped, not refused", BriefPolicy.kindOrNull("spaceship"), null)
     eq("empty", BriefPolicy.kindOrNull(""), null)
     eq("null", BriefPolicy.kindOrNull(null), null)
-    eq("all six are offered", BriefPolicy.KINDS.size, 6)
+    eq("all seven are offered (nudge, v0.30.0)", BriefPolicy.KINDS.size, 7)
+    eq("nudge is a kind", BriefPolicy.kindOrNull("nudge"), "nudge")
 
     println("\nBriefPolicy.rows — dueAt and kind reach the row")
     val dated = listOf(BriefPolicy.Section("a", T, T + DAY,

@@ -204,7 +204,10 @@ object BriefRender {
             // long since the client last posted: the latter is one value
             // for every row a client sends, and drew "40m" down a column
             // that held a 48-day-old task.
-            ?: BriefPolicy.age(row.since ?: row.updatedAt, now),
+            // v0.30.0: "open 32d" says what the number is; a bare "32d" next
+            // to "10m" did not. Nothing at all when only the post time is
+            // known: that is when the app last wrote, not when the thing began.
+            ?: row.since?.let { BriefPolicy.openFor(it, now) } ?: "",
         band = BriefPolicy.bandOf(row.dueAt, now, offsetMs),
         dueAt = row.dueAt,
         kind = row.kind,

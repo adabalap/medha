@@ -73,6 +73,8 @@
     <color name="kind_done">#3DD9C5</color>
     <color name="kind_done_wash">#2B3DD9C5</color>
     <color name="kind_note">#A7B2C4</color>
+    <color name="kind_nudge">#E8C27A</color>         <!-- a follow-up gone quiet: calm, not alarming -->
+    <color name="kind_nudge_wash">#2BE8C27A</color>
     <color name="kind_note_wash">#2BA7B2C4</color>
 
     <!-- Run / stop and the status dot, lifted for a dark card. The fills

@@ -55,10 +55,10 @@ kotlinc "$SRC/sched/SchedulerConfig.kt" SchedulerConfigTest.kt \
 java -jar "$WORK/sched.jar"
 
 echo
-echo "== OrbitGeometryTest =="
-kotlinc "$SRC/notify/OrbitGeometry.kt" OrbitGeometryTest.kt \
-  -include-runtime -d "$WORK/orbit.jar"
-java -jar "$WORK/orbit.jar"
+echo "== DayLineTest =="
+kotlinc "$SRC/notify/BriefStory.kt" "$SRC/notify/DayLine.kt" DayLineTest.kt \
+  -include-runtime -d "$WORK/dayline.jar"
+java -jar "$WORK/dayline.jar"
 
 echo
 echo "== WidgetLookTest =="

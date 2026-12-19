@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  One line of the full brief.
+  One line of the full brief (v0.30.0 layout).
 
-  Deliberately the same anatomy as a widget row — a tinted kind tile,
-  title, detail, and the countdown in a tinted pill — because the screen is what the widget opens
-  into, and a tap that rearranges everything makes the user re-find the row
-  they were already looking at. Same order, same colours, more room.
+  The title gets the width. v0.29 put the time pill, Done and Not a task in
+  a column on the right, which left the title about 170dp: "Apply for
+  Sriram Naga…" said nothing, so real tasks read as noise. Now the time and
+  the source sit on a line under the detail, an agenda row keeps one Done
+  check, and a found-in-your-notes row gets two plain-word buttons under it.
 
-  Inflated per row rather than built in code so the type comes from the
-  Material 3 scale by theme attribute (?attr/textAppearance*), which is what
-  makes it follow the device's font and dynamic colour instead of whatever
-  sizes someone typed into Kotlin.
+  Inflated per row so the type comes from the Material 3 scale by theme
+  attribute, following the device's font and dynamic colour.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rowRoot"
@@ -22,18 +21,17 @@
     android:clickable="true"
     android:focusable="true"
     android:minHeight="56dp"
-    android:gravity="center_vertical"
-    android:paddingTop="10dp"
-    android:paddingBottom="10dp">
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
-    <FrameLayout android:layout_width="38dp" android:layout_height="38dp"
-        android:layout_marginEnd="14dp">
+    <FrameLayout android:layout_width="36dp" android:layout_height="36dp"
+        android:layout_marginTop="1dp" android:layout_marginEnd="14dp">
         <ImageView android:id="@+id/rowTile"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:scaleType="fitXY" android:contentDescription="@null"
             android:src="@drawable/tile_note" />
         <ImageView android:id="@+id/rowIcon"
-            android:layout_width="20dp" android:layout_height="20dp"
+            android:layout_width="19dp" android:layout_height="19dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:src="@drawable/ic_kind_note" />
@@ -44,49 +42,57 @@
         <TextView android:id="@+id/rowTitle"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:maxLines="2" android:ellipsize="end" android:text="" />
+            android:maxLines="3" android:ellipsize="end" android:text="" />
         <TextView android:id="@+id/rowText"
             android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?android:attr/textColorSecondary"
-            android:maxLines="3" android:ellipsize="end" android:text="" />
-        <TextView android:id="@+id/rowFrom"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:paddingTop="2dp"
-            android:textAppearance="?attr/textAppearanceLabelSmall"
-            android:textColor="?android:attr/textColorSecondary"
-            android:visibility="gone" android:text="" />
+            android:maxLines="2" android:ellipsize="end" android:text="" />
+        <!-- When: "today", "4 PM", "2d late", "open 32d". Then, if a second
+             app is writing, which one. -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="5dp" android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView android:id="@+id/rowMark"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:maxLines="1" android:text="" />
+            <TextView android:id="@+id/rowFrom"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textAppearance="?attr/textAppearanceLabelMedium"
+                android:textColor="?android:attr/textColorSecondary"
+                android:maxLines="1" android:ellipsize="end"
+                android:visibility="gone" android:text="" />
+        </LinearLayout>
+        <!-- Found in your notes (the app collects verbs): is it a task? -->
+        <LinearLayout android:id="@+id/rowReview"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="horizontal"
+            android:visibility="gone">
+            <Button android:id="@+id/rowKeep"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content" android:layout_height="40dp"
+                android:minWidth="0dp" android:paddingStart="18dp" android:paddingEnd="18dp"
+                android:insetTop="0dp" android:insetBottom="0dp"
+                android:text="@string/brief_act_keep" />
+            <Button android:id="@+id/rowNotTask"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:minWidth="0dp" android:paddingStart="14dp" android:paddingEnd="14dp"
+                android:insetTop="0dp" android:insetBottom="0dp"
+                android:text="@string/brief_act_not_task" />
+        </LinearLayout>
     </LinearLayout>
 
-    <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginStart="12dp">
-        <ImageView android:id="@+id/rowPill"
-            android:layout_width="match_parent" android:layout_height="match_parent"
-            android:scaleType="fitXY" android:contentDescription="@null"
-            android:src="@drawable/pill_none" />
-        <TextView android:id="@+id/rowMark"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:paddingStart="10dp" android:paddingEnd="10dp"
-            android:paddingTop="4dp" android:paddingBottom="4dp"
-            android:textAppearance="?attr/textAppearanceLabelMedium"
-            android:maxLines="1" android:text="" />
-    </FrameLayout>
-    <!--
-      v0.28.0, only for items whose app collects your verbs (it sends
-      heartbeats): Done on an agenda row; Accept and Not a task on a To review
-      row. Gone otherwise. 44dp tap targets, borderless.
-    -->
+    <!-- Done, for agenda rows whose app collects verbs. 44dp tap target. -->
     <ImageButton android:id="@+id/rowPrimary"
         android:layout_width="44dp" android:layout_height="44dp"
-        android:layout_marginStart="4dp"
+        android:layout_marginStart="6dp" android:layout_marginTop="-4dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:src="@drawable/ic_check_circle"
         android:contentDescription="@string/brief_act_done"
-        android:visibility="gone" />
-    <ImageButton android:id="@+id/rowSecondary"
-        android:layout_width="44dp" android:layout_height="44dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@drawable/ic_close"
-        android:contentDescription="@string/brief_act_not_task"
         android:visibility="gone" />
 </LinearLayout>

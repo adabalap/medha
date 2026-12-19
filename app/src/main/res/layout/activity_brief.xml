@@ -124,12 +124,14 @@
                     android:textColor="?android:attr/textColorSecondary"
                     android:text="" />
 
-                <!-- The orbit ring: today as a 24-hour circle, under the story. -->
-                <com.adabala.medha.ui.OrbitRingView
-                    android:id="@+id/briefOrbit"
+                <!-- The day line (v0.30.0): today from midnight to midnight, the
+                     quicksilver bead at now. Same picture as the widget's. -->
+                <com.adabala.medha.ui.DayLineView
+                    android:id="@+id/briefDay"
                     android:layout_width="match_parent"
-                    android:layout_height="180dp"
-                    android:layout_marginTop="12dp" />
+                    android:layout_height="34dp"
+                    android:layout_marginTop="22dp"
+                    android:layout_marginBottom="6dp" />
 
                 <!-- Sections are generated into here; see BriefActivity. -->
                 <LinearLayout

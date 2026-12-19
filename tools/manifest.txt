@@ -56,10 +56,10 @@ app/src/main/java/com/adabala/medha/notify/BriefTriage.kt
 app/src/main/java/com/adabala/medha/notify/BriefVerbs.kt
 app/src/main/java/com/adabala/medha/notify/BriefWidgets.kt
 app/src/main/java/com/adabala/medha/notify/BriefWording.kt
+app/src/main/java/com/adabala/medha/notify/DayLine.kt
 app/src/main/java/com/adabala/medha/notify/NotificationHub.kt
 app/src/main/java/com/adabala/medha/notify/NotifyLedger.kt
 app/src/main/java/com/adabala/medha/notify/NotifySwipeReceiver.kt
-app/src/main/java/com/adabala/medha/notify/OrbitGeometry.kt
 app/src/main/java/com/adabala/medha/notify/WidgetCodes.kt
 app/src/main/java/com/adabala/medha/notify/WidgetLook.kt
 app/src/main/java/com/adabala/medha/notify/WidgetThemePicker.kt
@@ -78,7 +78,7 @@ app/src/main/java/com/adabala/medha/sched/InferenceScheduler.kt
 app/src/main/java/com/adabala/medha/sched/SchedulerConfig.kt
 app/src/main/java/com/adabala/medha/sched/WakeGate.kt
 app/src/main/java/com/adabala/medha/ui/ClientListAdapter.kt
-app/src/main/java/com/adabala/medha/ui/OrbitRingView.kt
+app/src/main/java/com/adabala/medha/ui/DayLinePainter.kt
 app/src/main/res/drawable-v31/wp_panel_wallpaper.xml
 app/src/main/res/drawable/bg_brief_accent.xml
 app/src/main/res/drawable/bg_brief_card.xml
@@ -99,6 +99,7 @@ app/src/main/res/drawable/ic_kind_date.xml
 app/src/main/res/drawable/ic_kind_done.xml
 app/src/main/res/drawable/ic_kind_event.xml
 app/src/main/res/drawable/ic_kind_note.xml
+app/src/main/res/drawable/ic_kind_nudge.xml
 app/src/main/res/drawable/ic_launcher_background.xml
 app/src/main/res/drawable/ic_launcher_foreground.xml
 app/src/main/res/drawable/ic_launcher_monochrome.xml
@@ -116,18 +117,16 @@ app/src/main/res/drawable/ic_stat_medha.xml
 app/src/main/res/drawable/ic_stop.xml
 app/src/main/res/drawable/ic_thermal.xml
 app/src/main/res/drawable/ic_tune.xml
-app/src/main/res/drawable/pill_later.xml
-app/src/main/res/drawable/pill_none.xml
-app/src/main/res/drawable/pill_overdue.xml
-app/src/main/res/drawable/pill_soon.xml
 app/src/main/res/drawable/tile_alert.xml
 app/src/main/res/drawable/tile_bill.xml
 app/src/main/res/drawable/tile_date.xml
 app/src/main/res/drawable/tile_done.xml
 app/src/main/res/drawable/tile_event.xml
 app/src/main/res/drawable/tile_note.xml
+app/src/main/res/drawable/tile_nudge.xml
 app/src/main/res/drawable/wp_card.xml
 app/src/main/res/drawable/wp_check.xml
+app/src/main/res/drawable/wp_day_preview.xml
 app/src/main/res/drawable/wp_panel_bubblegum.xml
 app/src/main/res/drawable/wp_panel_chrome.xml
 app/src/main/res/drawable/wp_panel_daylight_afternoon.xml
@@ -192,6 +191,7 @@ docs/RELEASE-v0.27.0.md
 docs/RELEASE-v0.27.1.md
 docs/RELEASE-v0.28.0.md
 docs/RELEASE-v0.29.0.md
+docs/RELEASE-v0.30.0.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md
@@ -259,6 +259,7 @@ tools/tests/BriefStoryTest.kt
 tools/tests/BriefTriageTest.kt
 tools/tests/CapturePolicyTest.kt
 tools/tests/ChatRequestParserTest.kt
+tools/tests/DayLineTest.kt
 tools/tests/EmbedderTest.kt
 tools/tests/EngineFailureTest.kt
 tools/tests/MultimodalLadderTest.kt
@@ -267,7 +268,6 @@ tools/tests/NetPolicyTest.kt
 tools/tests/NotificationFilterTest.kt
 tools/tests/NotificationItemTest.kt
 tools/tests/NotifyLedgerTest.kt
-tools/tests/OrbitGeometryTest.kt
 tools/tests/PortProbeTest.kt
 tools/tests/ResampleTest.kt
 tools/tests/SavePolicyTest.kt

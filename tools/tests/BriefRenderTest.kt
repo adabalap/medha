@@ -116,7 +116,7 @@ fun main() {
     println("\nBriefRender — undated and empty")
     val undated = BriefPolicy.put(emptyList(), "a", listOf(BriefPolicy.Item("note", "x")), T)
     val u = BriefRender.face(undated, T, 0L, BriefRender.ROWS_4X2)
-    eq("an undated line falls back to the post age", u.lines.first().mark, "just now")
+    eq("an undated line with no start shows no mark (the post time is not its age)", u.lines.first().mark, "")
     eq("and carries no band, so the bar stays neutral", u.lines.first().band, null)
     eq("no fold when there is nothing more", u.fold, null)
 
@@ -193,10 +193,12 @@ fun main() {
     fun row(since: Long?, dueAt: Long? = null) = BriefPolicy.Row(
         title = "Apply for Sriram Nagar 3rd Electric Meter", text = "x", clientId = "quicksilver",
         updatedAt = T - 40 * 60_000L, dueAt = dueAt, since = since)
-    eq("with since, the mark is the task's age", BriefRender.line(row(T - 48 * DAY), T, 0L).mark, "48d")
-    eq("without it, the post time as before", BriefRender.line(row(null), T, 0L).mark, "40m")
+    eq("with since, the mark says it has been open 48 days", BriefRender.line(row(T - 48 * DAY), T, 0L).mark, "open 48d")
+    eq("found within the day: new", BriefRender.line(row(T - 10 * 60_000L), T, 0L).mark, "new")
+    eq("without since, no mark: the post time is when the app wrote, not when it began",
+        BriefRender.line(row(null), T, 0L).mark, "")
     check("a dated row still shows its date, not an age",
-        BriefRender.line(row(T - 48 * DAY, T + 2 * DAY), T, 0L).mark != "48d")
+        BriefRender.line(row(T - 48 * DAY, T + 2 * DAY), T, 0L).mark != "open 48d")
     eq("postedAt for Save is still the post time, not since",
         BriefRender.line(row(T - 48 * DAY), T, 0L).postedAt, T - 40 * 60_000L)
 

@@ -637,7 +637,7 @@ object BriefPolicy {
      * Glyphs a client may ask for. Anything else is dropped to null rather
      * than refused: a wrong icon is a smaller failure than a lost item.
      */
-    val KINDS = setOf("bill", "date", "event", "alert", "done", "note")
+    val KINDS = setOf("bill", "date", "event", "alert", "done", "note", "nudge")
 
     /** Normalises a caller's `kind`, or null if it is not one Medha draws. */
     fun kindOrNull(raw: String?): String? =
@@ -688,6 +688,12 @@ object BriefPolicy {
      */
     fun inferredFrom(provenance: String?): Boolean =
         provenance?.trim()?.lowercase() == PROVENANCE_INFERRED
+
+    /** How long something has been open: "new" within a day, else "open 32d". */
+    fun openFor(since: Long, now: Long): String {
+        val days = (now - since) / (24 * 60 * 60 * 1000L)
+        return if (days < 1) "new" else "open ${days}d"
+    }
 
     fun age(updatedAt: Long, now: Long): String {
         val ms = now - updatedAt
