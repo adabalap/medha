@@ -391,8 +391,7 @@ class MedhaWidget4x4Provider : BriefWidgetProvider() {
         Slot(R.id.widgetRow2, R.id.widgetTitle2, R.id.widgetMark2, R.id.widgetDone2),
         Slot(R.id.widgetRow3, R.id.widgetTitle3, R.id.widgetMark3, R.id.widgetDone3),
         Slot(R.id.widgetRow4, R.id.widgetTitle4, R.id.widgetMark4, R.id.widgetDone4),
-        Slot(R.id.widgetRow5, R.id.widgetTitle5, R.id.widgetMark5, R.id.widgetDone5),
-        Slot(R.id.widgetRow6, R.id.widgetTitle6, R.id.widgetMark6, R.id.widgetDone6)
+        Slot(R.id.widgetRow5, R.id.widgetTitle5, R.id.widgetMark5, R.id.widgetDone5)
     )
 }
 

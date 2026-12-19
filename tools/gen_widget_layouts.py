@@ -8,7 +8,7 @@ up the moment and one sentence of what follows (BriefStory); the day line
 (widgetDay: today as a thread with the quicksilver bead at now, drawn by
 ui/DayLinePainter into a bitmap); the next thing as a pill with its time and
 a Done check (widgetRow1, so the row counts BriefRender and
-check_widget_wiring.py compare still hold); on the 4x4, five more rows and a
+check_widget_wiring.py compare still hold); on the 4x4, four more rows and a
 footer. Free height collects ABOVE the day line, so the line and the pill sit
 on the bottom edge like an instrument rather than floating in a gap.
 
@@ -181,11 +181,11 @@ def w4x2():
 def w4x4():
     rows = ('''<LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:orientation="vertical" android:paddingTop="6dp">'''
-            + "".join(row(i) for i in range(2, 7)) + "\n    </LinearLayout>")
+            + "".join(row(i) for i in range(2, 6)) + "\n    </LinearLayout>")
     return root(f'''{top()}
-    {story(28, 2, 14.5, 2)}
-    {day(34, 14)}
-    {pill(10, with_more=False)}
+    {story(26, 2, 14.5, 1)}
+    {day(34, 10)}
+    {pill(8, with_more=False)}
     {rows}
     {FOLD}''')
 

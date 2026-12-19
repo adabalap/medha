@@ -53,7 +53,7 @@ object BriefRender {
     // that pill plus five rows.
     const val ROWS_2X2 = 1
     const val ROWS_4X2 = 1
-    const val ROWS_4X4 = 6
+    const val ROWS_4X4 = 5   // v0.30.0: the day line took a row's height; the fold counts the rest
 
     /**
      * The most rows the store can hold: every section full.

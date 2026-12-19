@@ -37,8 +37,8 @@ fun main() {
     println("BriefRender — capacities match the layouts")
     eq("2x2 shows one line", BriefRender.ROWS_2X2, 1)
     eq("4x2 shows the next thing (v0.29.0: the headline carries the rest)", BriefRender.ROWS_4X2, 1)
-    eq("4x4 shows six -- what fits under a headline on a real 4x4",
-        BriefRender.ROWS_4X4, 6)
+    eq("4x4 shows five -- the pill and four rows under the headline and the day line",
+        BriefRender.ROWS_4X4, 5)
     check("and none exceeds what the store can hold",
         BriefRender.ROWS_4X4 <= BriefPolicy.MAX_SECTIONS * BriefPolicy.MAX_ITEMS_PER_SECTION)
 

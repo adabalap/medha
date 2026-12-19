@@ -19,21 +19,21 @@
     <TextView android:id="@+id/widgetHeadline"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:fontFamily="sans-serif-medium"
-        android:textSize="28sp" android:textColor="#14213D" android:letterSpacing="-0.01"
+        android:textSize="26sp" android:textColor="#14213D" android:letterSpacing="-0.01"
         android:maxLines="2" android:ellipsize="end" android:text="@string/widget_preview_headline" />
     <TextView android:id="@+id/widgetSub"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="3dp" android:textSize="14.5sp" android:textColor="#46516D"
-        android:lineSpacingMultiplier="1.1" android:maxLines="2" android:ellipsize="end"
+        android:lineSpacingMultiplier="1.1" android:maxLines="1" android:ellipsize="end"
         android:visibility="visible"
         android:text="@string/widget_preview_sub" />
     <ImageView android:id="@+id/widgetDay"
         android:layout_width="match_parent" android:layout_height="34dp"
-        android:layout_marginTop="14dp" android:scaleType="fitCenter"
+        android:layout_marginTop="10dp" android:scaleType="fitCenter"
         android:src="@drawable/wp_day_preview" android:contentDescription="@null" />
     <FrameLayout android:id="@+id/widgetRow1"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="10dp">
+        android:layout_marginTop="8dp">
         <ImageView android:id="@+id/widgetRowBg1"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:scaleType="fitXY" android:contentDescription="@null" android:src="@drawable/wp_card" />
@@ -120,23 +120,6 @@
                 android:layout_marginStart="8dp" android:textSize="12sp" android:textColor="#46516D"
                 android:maxLines="1" android:text="" />
             <ImageView android:id="@+id/widgetDone5"
-                android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="4dp"
-                android:padding="5dp" android:src="@drawable/wp_check"
-                android:contentDescription="@string/brief_act_done" android:visibility="gone" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/widgetRow6"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="34dp"
-            android:paddingStart="6dp">
-            <TextView android:id="@+id/widgetTitle6"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:textSize="14sp" android:textColor="#14213D"
-                android:maxLines="1" android:ellipsize="end" android:text="" />
-            <TextView android:id="@+id/widgetMark6"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="8dp" android:textSize="12sp" android:textColor="#46516D"
-                android:maxLines="1" android:text="" />
-            <ImageView android:id="@+id/widgetDone6"
                 android:layout_width="32dp" android:layout_height="32dp" android:layout_marginStart="4dp"
                 android:padding="5dp" android:src="@drawable/wp_check"
                 android:contentDescription="@string/brief_act_done" android:visibility="gone" />
