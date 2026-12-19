@@ -230,6 +230,7 @@ Keys auto-namespace: client `journal` writing `note/123` stores `journal:note/12
 POST   /pair                  {code}               no auth; returns a token
 POST   /notify                {id, title, text, ongoing?, progressCurrent?, progressMax?, silent?}
 DELETE /notify/{id}
+GET    /notify/active?ids=a,b   {showing[], swiped[], gone[]}  (v0.26.1)
 GET    /notify/capabilities   {sdk, liveUpdates, nowBarLikely, notifications, widget, nowBrief}
 PUT    /widget/content        v1 {items:[{title, text, link, dueAt, kind}]}
                               v2 {obligations:[{id, title, text, kind, state,

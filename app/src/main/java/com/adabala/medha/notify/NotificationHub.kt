@@ -68,6 +68,8 @@ class NotificationHub(private val appContext: Context) {
         "nowBarLikely" to (Build.VERSION.SDK_INT >= 36 &&
             Build.MANUFACTURER.equals("samsung", ignoreCase = true)),
         "notifications" to areNotificationsEnabled(),
+        // GET /notify/active: which posted ids are showing, swiped or gone.
+        "notifyActive" to true,
         "widget" to true,
         // Always false, and it says why. An integrator who reads `false` with
         // no explanation goes looking for the flag they got wrong; this tells
@@ -118,6 +120,7 @@ class NotificationHub(private val appContext: Context) {
             .setContentText(req.text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(req.text))
             .setContentIntent(open)
+            .setDeleteIntent(swipeIntent(req.clientId, req.id, key))
             .setOnlyAlertOnce(true)
             .setSilent(req.silent)
             .setOngoing(req.ongoing)
@@ -140,6 +143,8 @@ class NotificationHub(private val appContext: Context) {
             }.onFailure { Diagnostics.d(TAG, "promoted-ongoing flag unavailable") }
         }
 
+        // A fresh post supersedes any earlier swipe of the same id.
+        editSwipes(appContext) { NotifyLedger.forget(it, NotifyLedger.key(req.clientId, req.id)) }
         return runCatching {
             manager.notify(key, n)
             true
@@ -148,7 +153,27 @@ class NotificationHub(private val appContext: Context) {
 
     fun cancel(clientId: String, id: String) {
         runCatching { manager.cancel(stableId(clientId, id)) }
+        editSwipes(appContext) { NotifyLedger.forget(it, NotifyLedger.key(clientId, id)) }
     }
+
+    /** For GET /notify/active. Notifications are posted untagged, so tag == null. */
+    fun active(clientId: String, ids: List<String>): NotifyLedger.Report {
+        val live: Set<Int> = runCatching {
+            (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .activeNotifications.filter { it.tag == null }.map { it.id }.toHashSet()
+        }.getOrDefault(emptySet())
+        return NotifyLedger.report(clientId, ids, swipes(appContext)) { stableId(clientId, it) in live }
+    }
+
+    private fun swipeIntent(clientId: String, id: String, code: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            appContext, code,
+            Intent(appContext, NotifySwipeReceiver::class.java)
+                .setAction(NotifySwipeReceiver.ACTION)
+                .putExtra(NotifySwipeReceiver.EXTRA_KEY, NotifyLedger.key(clientId, id)),
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
 
     /**
      * Namespaced so two clients using id "progress" cannot overwrite each
@@ -373,6 +398,29 @@ class NotificationHub(private val appContext: Context) {
         private const val TAG = "NotificationHub"
         private const val CHANNEL_ID = "medha_apps"
         const val WIDGET_PREFS = "medha_widget"
+        private const val NOTIFY_PREFS = "medha_notify"
+        private const val KEY_SWIPES = "swipes"
+        private val swipeLock = Any()
+
+        fun swipes(context: Context): List<String> = runCatching {
+            NotifyLedger.decode(
+                context.getSharedPreferences(NOTIFY_PREFS, Context.MODE_PRIVATE).getString(KEY_SWIPES, null)
+            )
+        }.getOrDefault(emptyList())
+
+        /** Read-modify-write under one lock; writes only when something changed. */
+        fun editSwipes(context: Context, change: (List<String>) -> List<String>) {
+            synchronized(swipeLock) {
+                val was = swipes(context)
+                val now = change(was)
+                if (now != was) runCatching {
+                    context.getSharedPreferences(NOTIFY_PREFS, Context.MODE_PRIVATE)
+                        .edit().putString(KEY_SWIPES, NotifyLedger.encode(now)).apply()
+                }
+            }
+        }
+
+        fun recordSwipe(context: Context, key: String) = editSwipes(context) { NotifyLedger.swiped(it, key) }
 
         /** Medha's own nudge about overdue items. */
         private const val KEY_DISMISSED = "brief_dismissed"

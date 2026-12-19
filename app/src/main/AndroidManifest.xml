@@ -132,6 +132,11 @@
              redraw in the new design instead of disappearing.
              =============================================================== -->
         <!-- 4x2 — the default. -->
+        <!-- Client notification swipes; see notify/NotifyLedger.kt. -->
+        <receiver
+            android:name=".notify.NotifySwipeReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".notify.MedhaWidgetProvider"
             android:exported="false">

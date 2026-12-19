@@ -503,6 +503,13 @@ makes the *device* do something and it is cheap to call. Over the limit you
 get `429` with a `Retry-After` header in seconds. Everything else in Medha
 is self-limiting because the model runs slowly.
 
+`GET /notify/active?ids=a,b,c` (v0.26.1, capability `notifyActive`) says,
+for up to 50 of your own ids, which are `showing`, which the user `swiped`
+away, and which are `gone` because Android dropped them without a word — a
+reboot, a force-stop, an app update. Re-post the `gone` ones; leave the
+`swiped` ones until the item itself changes. A new post or a cancel of an id
+clears its swipe record.
+
 `DELETE /notify/{id}` cancels one. `GET /notify/capabilities` reports what
 this device can actually do:
 

@@ -48,6 +48,8 @@ app/src/main/java/com/adabala/medha/notify/BriefResolve.kt
 app/src/main/java/com/adabala/medha/notify/BriefTriage.kt
 app/src/main/java/com/adabala/medha/notify/BriefWidgets.kt
 app/src/main/java/com/adabala/medha/notify/NotificationHub.kt
+app/src/main/java/com/adabala/medha/notify/NotifyLedger.kt
+app/src/main/java/com/adabala/medha/notify/NotifySwipeReceiver.kt
 app/src/main/java/com/adabala/medha/notify/OrbitGeometry.kt
 app/src/main/java/com/adabala/medha/notify/WidgetCodes.kt
 app/src/main/java/com/adabala/medha/notify/WidgetLook.kt
@@ -166,6 +168,7 @@ docs/RELEASE-v0.24.0.md
 docs/RELEASE-v0.24.1.md
 docs/RELEASE-v0.25.0.md
 docs/RELEASE-v0.26.0.md
+docs/RELEASE-v0.26.1.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md
@@ -238,6 +241,7 @@ tools/tests/MultimodalProbeTest.kt
 tools/tests/NetPolicyTest.kt
 tools/tests/NotificationFilterTest.kt
 tools/tests/NotificationItemTest.kt
+tools/tests/NotifyLedgerTest.kt
 tools/tests/OrbitGeometryTest.kt
 tools/tests/PortProbeTest.kt
 tools/tests/ResampleTest.kt

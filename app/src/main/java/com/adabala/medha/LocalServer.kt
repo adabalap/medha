@@ -23,6 +23,7 @@ import com.adabala.medha.notify.BriefIntake
 import com.adabala.medha.notify.BriefPolicy
 import com.adabala.medha.notify.BriefTriage
 import com.adabala.medha.notify.NotificationHub
+import com.adabala.medha.notify.NotifyLedger
 import com.adabala.medha.sched.InferenceScheduler
 import com.adabala.medha.rag.Embedder
 import com.adabala.medha.rag.NoEmbedder
@@ -1735,6 +1736,20 @@ class LocalServer(
                         // because a bare "posted: false" sends integrators
                         // hunting through their own code.
                         if (!ok) put("reason", "notifications are disabled for Medha on this device")
+                    })
+                }
+
+                // Which of THIS client's ids are on the phone, which the user
+                // swiped away, and which Android dropped (reboot, force-stop,
+                // update) -- so a client can re-post the dropped ones without
+                // bringing back what was swiped. See NotifyLedger.
+                get("/notify/active") {
+                    val client = call.requireCap(ClientRegistry.Cap.NOTIFY) ?: return@get
+                    val r = notifier.active(client.id, NotifyLedger.parseIds(call.request.queryParameters["ids"]))
+                    call.respondJson(buildJsonObject {
+                        putJsonArray("showing") { r.showing.forEach { add(it) } }
+                        putJsonArray("swiped") { r.swiped.forEach { add(it) } }
+                        putJsonArray("gone") { r.gone.forEach { add(it) } }
                     })
                 }
 
