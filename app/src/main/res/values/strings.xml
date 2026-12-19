@@ -300,10 +300,6 @@ Licensed under the terms in the project repository.</string>
     <string name="diagnostics_export_failed">Could not write a diagnostics file</string>
     <string name="diagnostics_exported">Diagnostics saved</string>
 
-    <plurals name="brief_subtitle">
-        <item quantity="one">%1$d app · %2$d items</item>
-        <item quantity="other">%1$d apps · %2$d items</item>
-    </plurals>
     <!-- ===================================================================
          BRIEF WIDGET, v0.13.0.
 
@@ -311,7 +307,6 @@ Licensed under the terms in the project repository.</string>
          you there was another page; these tell you what is ON it, which is
          the only reason a widget that never moves is safe to trust.
          =================================================================== -->
-    <string name="widget_overdue">%1$d overdue</string>
 
     <!-- Shown under each size in the widget picker. -->
     <string name="widget_desc_2x2">The next thing on your plate, and nothing else.</string>
@@ -320,21 +315,15 @@ Licensed under the terms in the project repository.</string>
 
     <!-- Band headings on the full brief screen. Grouped by when a thing is
          due, not by which app wrote it. -->
-    <string name="band_overdue">OVERDUE</string>
-    <string name="band_soon">THIS WEEK</string>
-    <string name="band_later">LATER</string>
     <!-- The undated lane. "NO DATE" described a band; these are OPEN
          ITEMS, the other half of the triage rule: real, kept in full,
          searchable, and deliberately not on the widget. -->
-    <string name="band_none">OPEN ITEMS</string>
     <!--
       The heading over the leftovers on the full brief: things an app
       mentioned that nobody committed to and that carry no declared time.
       Deliberately not "Everything else": these are real and findable,
       which is the whole reason they are kept rather than dropped.
     -->
-    <string name="brief_open_items">Open items</string>
-    <string name="band_count">%1$d</string>
     <string name="brief_from">from %1$s</string>
 
     <!-- Brief accent picker. -->
@@ -446,8 +435,6 @@ Licensed under the terms in the project repository.</string>
     <string name="brief_snooze_later">Snooze: later today</string>
     <string name="brief_snooze_tomorrow">Snooze: tomorrow morning</string>
     <string name="brief_snooze_weekend">Snooze: the weekend</string>
-    <string name="brief_to_review">To review · %1$s</string>
-    <string name="brief_waiting_header">Waiting on others</string>
     <string name="brief_waiting_on">Waiting on %1$s</string>
     <string name="brief_done_toast">Done. %1$s will update shortly.</string>
     <string name="brief_snoozed_toast">Snoozed until %1$s</string>

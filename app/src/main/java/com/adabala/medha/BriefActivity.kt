@@ -11,6 +11,10 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import com.adabala.medha.notify.BriefVerbs
 import com.adabala.medha.notify.BriefLife
+import com.adabala.medha.notify.WidgetLook
+import com.adabala.medha.notify.BriefLiveness
+import com.adabala.medha.notify.BriefWording
+import com.adabala.medha.notify.BriefStory
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -148,91 +152,63 @@ class BriefActivity : AppCompatActivity() {
         // their rows get Done / Accept / Not a task.
         actors = BriefLife.beats(this).map { it.clientId }.toSet()
         container.removeAllViews()
-
-        if (sections.isEmpty()) {
-            binding.briefEmpty.visibility = View.VISIBLE
-            binding.briefSubtitle.visibility = View.GONE
-            binding.briefOverdue.visibility = View.GONE
-            binding.briefOrbit.show(OrbitGeometry.layout(emptyList(), now, BriefPolicy.deviceOffset(now)), animate = false)
-            return
-        }
-
-        binding.briefEmpty.visibility = View.GONE
-        binding.briefSubtitle.visibility = View.VISIBLE
-
         val offset = BriefPolicy.deviceOffset(now)
 
-        // TWO lanes, drawn differently on purpose.
-        //
-        // The agenda is what needs doing, and it stays ONE ranked list
-        // banded by urgency -- the same ordering the widget draws, from the
-        // same function, with the capacity opened up. This screen is what a
-        // widget tap opens into, so a row must not move between the two.
-        //
-        // Open items are the leftovers: things an app mentioned that nobody
-        // committed to and that carry no declared time. There the question
-        // is not "what do I do" but "what is all this", so they are bucketed
-        // by the app they came from and each bucket can be cleared in one
-        // action. Bucketing the AGENDA that way would turn it back into an
-        // inbox -- see BriefRender.byOrigin.
+        // TWO lanes, drawn differently on purpose. The agenda is what needs
+        // doing: one list, told in groups that each open with a sentence
+        // ("Needs you now.", "Today, 2 things.", "Waiting on Ravi."). Open
+        // items are what apps mentioned that nobody committed to: bucketed
+        // by the app, as To review for apps that collect verbs.
         val agenda = BriefTriage.only(sections, BriefTriage.Lane.AGENDA)
         val open = BriefTriage.only(sections, BriefTriage.Lane.OPEN)
+        val face = BriefRender.face(agenda, now, offset, EVERYTHING)
 
-        val face = BriefRender.face(
-            agenda, now, offset, EVERYTHING
+        // ---- the story: the same headline and sentence as the widget
+        val live = BriefLife.liveness(this, now)
+        val stale = live as? BriefLiveness.State.Stale
+        val review = open.filter { it.clientId in actors }.sumOf { it.items.size }
+        val things = face.lines.map { thingOf(it) }
+        val story = BriefStory.story(
+            things, now, offset,
+            staleApp = stale?.let { nameCache[it.clientId] ?: it.clientId }, staleSince = stale?.since,
+            heard = live !is BriefLiveness.State.Unknown || things.isNotEmpty(), review = review
         )
+        val (headline, sub) = BriefWording.shown(this, story)
+        binding.briefStory.text = headline
+        // Overdue and stale keep their fixed colour, like the widget's.
+        binding.briefStory.setTextColor(
+            if (story.hot) getColor(R.color.band_overdue)
+            else com.google.android.material.color.MaterialColors.getColor(binding.briefStory, android.R.attr.textColorPrimary)
+        )
+        binding.briefStorySub.text = sub
+        applyDaylight(now, offset)
+
         // The ring: settle onto it once per opening, then just redraw.
         binding.briefOrbit.show(OrbitGeometry.layout(face.lines.map { it.dueAt }, now, offset), animate = !orbitShown)
         orbitShown = true
+        binding.briefEmpty.visibility = if (story.kind == BriefStory.Kind.EMPTY) View.VISIBLE else View.GONE
 
-        binding.briefSubtitle.text = resources.getQuantityString(
-            R.plurals.brief_subtitle, face.contributors, face.contributors, face.total
-        )
-
-        if (face.overdue > 0) {
-            binding.briefOverdue.visibility = View.VISIBLE
-            binding.briefOverdue.text = getString(R.string.widget_overdue, face.overdue)
-        } else {
-            binding.briefOverdue.visibility = View.GONE
-        }
-
-        // Grouped by band, in band order. groupBy preserves encounter order
-        // and the list is already banded, so the groups come out urgent
-        // first without a second sort.
+        // ---- the agenda, in groups that each open with a sentence
         val origins = face.lines.map { originOf(it) }.distinct().size
-        // Waiting on someone else is a different kind of "to do": you chase,
-        // you do not do. Pulled out of the urgency bands into its own group.
-        val (waiting, mine) = face.lines.partition { it.waitingOn != null }
-        mine.groupBy { it.band }.forEach { (band, lines) ->
-            container.addView(bandHeader(band, lines.size, container))
+        val groups = face.lines.groupBy { BriefStory.groupOf(thingOf(it), now, offset) }
+        for (g in listOf(BriefStory.Group.NOW, BriefStory.Group.TODAY, BriefStory.Group.WEEK,
+            BriefStory.Group.LATER, BriefStory.Group.ANYTIME, BriefStory.Group.WAITING)) {
+            val lines = groups[g] ?: continue
+            val who = lines.mapNotNull { it.waitingOn }
+            container.addView(leadView(BriefStory.lead(g, lines.size, who), g == BriefStory.Group.NOW, container))
+            // Waiting rows name who, unless the lead already did.
+            val shown = if (g == BriefStory.Group.WAITING && who.distinct().size > 1) lines.map { l ->
+                val w = getString(R.string.brief_waiting_on, l.waitingOn)
+                l.copy(text = if (l.text.isBlank()) w else "$w · ${l.text}")
+            } else lines
             // Attribute when more than one ORIGIN is on screen, not more
-            // than one client. Every notification-sourced row shares the
-            // single client "notifications" while actually coming from
-            // WhatsApp, Teams and Outlook, so counting clients hid exactly
-            // the attribution worth showing.
-            container.addView(bandCard(lines, origins > 1, container))
-        }
-
-        if (waiting.isNotEmpty()) {
-            container.addView(waitingHeader(waiting.size, container))
-            container.addView(bandCard(waiting.map { l ->
-                val who = getString(R.string.brief_waiting_on, l.waitingOn)
-                l.copy(text = if (l.text.isBlank()) who else "$who · ${l.text}")
-            }, origins > 1, container))
+            // than one client: every notification-sourced row shares the
+            // client "notifications" while coming from WhatsApp, Teams...
+            container.addView(bandCard(shown, origins > 1, container))
         }
 
         renderOpenItems(open, now, offset, container)
     }
-
-    private fun waitingHeader(count: Int, parent: ViewGroup): View =
-        layoutInflater.inflate(R.layout.item_brief_band, parent, false).apply {
-            findViewById<TextView>(R.id.bandLabel).also {
-                it.setText(R.string.brief_waiting_header)
-                it.setTextColor(getColor(R.color.band_later))
-            }
-            findViewById<TextView>(R.id.bandCount).text = getString(R.string.band_count, count)
-            findViewById<View>(R.id.bandDismiss).visibility = View.GONE
-        }
 
     /**
      * The leftovers, bucketed by the app that produced them.
@@ -257,7 +233,6 @@ class BriefActivity : AppCompatActivity() {
         val lines = BriefRender.face(open, now, offset, EVERYTHING).lines
         if (lines.isEmpty()) return
 
-        container.addView(openHeader(lines.size, container))
         BriefRender.byOrigin(lines).forEach { (key, group) ->
             // An app that collects verbs asked us to show these as To review:
             // things it found but nobody committed to. One tap to accept or
@@ -270,19 +245,41 @@ class BriefActivity : AppCompatActivity() {
         }
     }
 
-    private fun openHeader(count: Int, parent: ViewGroup): View =
-        layoutInflater.inflate(R.layout.item_brief_band, parent, false).apply {
-            findViewById<TextView>(R.id.bandLabel).also {
-                it.setText(R.string.brief_open_items)
-                it.setTextColor(getColor(R.color.band_later))
-            }
-            findViewById<TextView>(R.id.bandCount).text =
-                getString(R.string.band_count, count)
-            // No dismiss on this one: "clear everything nobody asked for"
-            // across every app at once is a bigger action than it looks,
-            // and the per-app buttons below say what they will take.
-            findViewById<View>(R.id.bandDismiss).visibility = View.GONE
+    private fun thingOf(l: BriefRender.Line) =
+        BriefStory.Thing(l.title, l.dueAt, l.kind, l.waitingOn, l.dueInferred)
+
+    /** A group's opening sentence. Overdue keeps its fixed colour: a wallpaper must not make it look calm. */
+    private fun leadView(text: String, hot: Boolean, parent: ViewGroup): View = TextView(this).apply {
+        this.text = text
+        textSize = 17f
+        setPadding(dp(2), dp(26), dp(2), dp(10))
+        setTextColor(
+            if (hot) getColor(R.color.band_overdue)
+            else com.google.android.material.color.MaterialColors.getColor(parent, android.R.attr.textColorPrimary)
+        )
+    }
+
+    /**
+     * Daylight on this screen too, in light mode: the same time-of-day wash
+     * as the widget behind the cards. Not at night or in dark mode, where
+     * the dark theme already is the evening.
+     */
+    private fun applyDaylight(now: Long, offset: Long) {
+        val picked = WidgetLook.theme(
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(WidgetLook.THEME_KEY, null)
+        )
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val t = WidgetLook.at(picked, now, offset)
+        if (picked.key != WidgetLook.DAYLIGHT.key || night || t.dark) {
+            binding.root.background = null
+            return
         }
+        binding.root.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            listOfNotNull(t.panelTop, t.panelMid, t.panelBottom).toIntArray()
+        )
+    }
 
     private fun originHeader(
         key: String,
@@ -292,11 +289,15 @@ class BriefActivity : AppCompatActivity() {
     ): View = layoutInflater.inflate(R.layout.item_brief_band, parent, false).apply {
         val shown = group.firstOrNull()?.let { originOf(it) } ?: key
         findViewById<TextView>(R.id.bandLabel).also {
-            it.text = if (review) getString(R.string.brief_to_review, shown) else shown
-            it.setTextColor(getColor(if (review) R.color.brief_accent else R.color.band_later))
+            // A sentence, like the agenda's groups.
+            it.text = BriefStory.lead(if (review) BriefStory.Group.REVIEW else BriefStory.Group.OTHER, group.size, app = shown)
+            it.textSize = 17f
+            it.letterSpacing = 0f
+            it.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
+            it.setTextColor(com.google.android.material.color.MaterialColors.getColor(it, android.R.attr.textColorPrimary))
         }
-        findViewById<TextView>(R.id.bandCount).text =
-            getString(R.string.band_count, group.size)
+        // The sentence carries the count.
+        findViewById<TextView>(R.id.bandCount).text = ""
         // To review rows each carry their own Accept / Not a task.
         findViewById<View>(R.id.bandDismiss).also {
             it.visibility = if (review) View.GONE else View.VISIBLE
@@ -324,50 +325,6 @@ class BriefActivity : AppCompatActivity() {
                 val keys = BriefDismiss.keysOf(hub.brief()) { section, item ->
                     BriefTriage.laneOf(item) == BriefTriage.Lane.OPEN &&
                         (item.source?.takeIf { it.isNotBlank() } ?: section.clientId) == key
-                }
-                hub.dismiss(keys)
-                toast(getString(R.string.dismissed_many, keys.size))
-                render()
-            }
-            .show()
-    }
-
-    private fun bandHeader(band: BriefPolicy.Band?, count: Int, parent: ViewGroup): View =
-        layoutInflater.inflate(R.layout.item_brief_band, parent, false).apply {
-            findViewById<TextView>(R.id.bandLabel).also {
-                it.setText(BriefIcons.label(band))
-                // The one colour on this screen that does not follow the
-                // system palette, for the same reason it does not in the
-                // widget: a wallpaper must not be able to make "overdue"
-                // look calm.
-                it.setTextColor(getColor(BriefIcons.labelColor(band)))
-            }
-            findViewById<TextView>(R.id.bandCount).text =
-                getString(R.string.band_count, count)
-            findViewById<View>(R.id.bandDismiss).setOnClickListener {
-                confirmDismissBand(band, count)
-            }
-        }
-
-    /**
-     * Dismissing a whole band.
-     *
-     * Confirmed, because it removes several things at once and the user
-     * cannot see what a mistake cost until the next render. Not confirmed
-     * for a single row: one item is cheap to lose and the sheet already
-     * showed exactly what it was.
-     */
-    private fun confirmDismissBand(band: BriefPolicy.Band?, count: Int) {
-        val label = getString(BriefIcons.label(band))
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.dismiss_group_title, label))
-            .setMessage(getString(R.string.dismiss_group_body, count))
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.dismiss) { _, _ ->
-                val now = System.currentTimeMillis()
-                val offset = BriefPolicy.deviceOffset(now)
-                val keys = BriefDismiss.keysOf(hub.brief()) { _, item ->
-                    BriefPolicy.bandOf(item.dueAt, now, offset) == band
                 }
                 hub.dismiss(keys)
                 toast(getString(R.string.dismissed_many, keys.size))

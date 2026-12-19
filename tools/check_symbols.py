@@ -114,7 +114,8 @@ EXPECTED_COLLISIONS = {
 # unresolved toast() call resolve, in every file, for five releases.
 # audit_builtin() below enforces this, with EXPECTED_COLLISIONS for the one
 # case where a project name genuinely shadows a Kotlin one.
-BUILTIN = _names("""listOfNotNull
+BUILTIN = _names("""getColor
+listOfNotNull
 goAsync setAndAllowWhileIdle addExtras
 
 invalidate compareBy

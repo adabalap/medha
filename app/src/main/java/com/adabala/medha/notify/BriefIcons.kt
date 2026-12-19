@@ -54,13 +54,6 @@ object BriefIcons {
         null -> R.drawable.pill_none
     }
 
-    fun label(band: BriefPolicy.Band?): Int = when (band) {
-        BriefPolicy.Band.OVERDUE -> R.string.band_overdue
-        BriefPolicy.Band.SOON -> R.string.band_soon
-        BriefPolicy.Band.LATER -> R.string.band_later
-        null -> R.string.band_none
-    }
-
     fun labelColor(band: BriefPolicy.Band?): Int = when (band) {
         BriefPolicy.Band.OVERDUE -> R.color.band_overdue
         BriefPolicy.Band.SOON -> R.color.band_soon
