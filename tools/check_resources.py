@@ -133,6 +133,28 @@ def declared_ids():
     return ids
 
 
+def unescaped_quotes():
+    """String values with a bare ' or ", which aapt refuses to compile.
+
+    Found by CI, not here: v0.26.0 added "Today's orbit" and every local
+    check passed while mergeDebugResources failed with "Invalid unicode
+    escape sequence". A value wrapped in double quotes is exempt, as aapt
+    reads it literally.
+    """
+    bad = []
+    for f in glob.glob("app/src/main/res/values*/strings.xml"):
+        txt = open(f, encoding="utf-8").read()
+        for m in re.finditer(r'<(string|item)\b[^>]*>(.*?)</\1>', txt, re.S):
+            body = m.group(2)
+            if "<![CDATA[" in body or (body.startswith('"') and body.endswith('"')):
+                continue
+            plain = re.sub(r"<[^>]+>", "", body)
+            if re.search(r"(?<!\\)['\"]", plain):
+                line = txt.count("\n", 0, m.start()) + 1
+                bad.append(f"{f}:{line}: unescaped quote in {plain[:40]!r}")
+    return bad
+
+
 def main():
     xml_files, xml_failures = check_xml_well_formed()
     if xml_failures:
@@ -150,6 +172,13 @@ def main():
             "\naapt keeps the last one silently, so the earlier definition is\n"
             "dead text that still reads as authoritative. Delete one."
         )
+        return 1
+
+    quotes = unescaped_quotes()
+    if quotes:
+        print("Strings aapt will refuse (escape as \\' or \\\"):\n")
+        for q in quotes:
+            print(" ", q)
         return 1
 
     declared = declared_values()

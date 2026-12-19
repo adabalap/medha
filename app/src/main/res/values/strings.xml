@@ -419,7 +419,7 @@ Licensed under the terms in the project repository.</string>
     <string name="orbit_overdue">overdue</string>
     <string name="orbit_clear">all clear today</string>
     <string name="orbit_clear_short">clear</string>
-    <string name="orbit_desc_short">Today's orbit</string>
+    <string name="orbit_desc_short">Today\'s orbit</string>
     <string name="orbit_later">%1$d later or undated</string>
     <string name="orbit_desc">Today: %1$d still due, %2$d overdue, %3$d later or undated</string>
 </resources>
