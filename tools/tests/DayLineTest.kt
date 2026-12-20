@@ -60,6 +60,7 @@ fun main() {
     val nightStory = BriefStory.story(listOf(call, dentist, Thing("Pick up the parcel", at(19), "event")), at(21, 30), ist, null, null, heard = true)
     check("…and a day of finished meetings does not say 'things are late'", nightStory.kind != Kind.OVERDUE, nightStory.toString())
     check("a past meeting is grouped as earlier today", BriefStory.groupOf(call, noon, ist) == Group.PAST)
+    check("…and late() says no, so rows never colour it as late", !BriefStory.late(call, noon, ist))
     check("a task with a time that has passed is still late (you still owe it)",
         BriefStory.late(Thing("Send the report", at(9), "note"), noon, ist))
     check("a timed item still ahead today is a bead at its time",
