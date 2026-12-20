@@ -94,6 +94,10 @@ jobs:
       # string. This names the file instead.
       - name: Check for stale files
         run: python3 tools/check_stale.py
+      # A stray brace from an edit fails the Kotlin compile 10 minutes in;
+      # this finds it in a second.
+      - name: Kotlin braces balance
+        run: python3 tools/check_braces.py
 
       - name: Check for missing declarations
         run: python3 tools/check_symbols.py app/src/main/java

@@ -221,6 +221,7 @@ samples/medha-brief.js
 samples/medha_brief.py
 samples/notify-pwa/README.md
 samples/notify-pwa/index.html
+tools/check_braces.py
 tools/check_dialog_buttons.py
 tools/check_imports.py
 tools/check_ktor_api.py

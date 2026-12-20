@@ -27,6 +27,15 @@ trap 'rm -rf "$WORK"' EXIT
 # these need nothing but python3 and because a wrong checker is worse than no
 # checker -- its green is read as evidence. Four of them were wrong in two
 # days, and every one was found by a build failing instead of by a test.
+echo "== check_braces =="
+python3 ../check_braces.py
+python3 -c "
+import sys; sys.path.insert(0, '..'); import check_braces as c
+bad = 'class A {\n    fun f() {\n    }\n    }\n    override fun g() {}\n}\n'
+assert c.scan(bad), 'check_braces missed a class closed early'
+assert not c.scan('class B(override val x: Int) { val s = \"\"\"a \"q\"\"\"\"\" }\n'), 'false positive'
+print('check_braces probes: 2 passed')"
+
 echo "== check_stale_mutations =="
 ./check_stale_mutations.sh
 

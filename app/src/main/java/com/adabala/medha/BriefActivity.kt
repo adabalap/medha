@@ -90,8 +90,6 @@ class BriefActivity : AppCompatActivity() {
         // No top bar (v0.31.1): back closes the screen, it refreshes itself
         // each minute while open, and "Clear everything" sits at the foot.
     }
-        }
-    }
 
     /**
      * Re-read on every resume rather than observed.
