@@ -46,4 +46,13 @@ object MoodTheme {
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(WidgetLook.SHIFT_KEY, on).apply()
         BriefWidgets.refresh(context)
     }
+
+    /** The widget's background strength, percent (Solid 100, Soft 85, See-through 70). */
+    fun background(context: Context): Int =
+        WidgetLook.bgLevel(PreferenceManager.getDefaultSharedPreferences(context).getInt(WidgetLook.BG_KEY, 100))
+
+    fun setBackground(context: Context, pct: Int) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putInt(WidgetLook.BG_KEY, WidgetLook.bgLevel(pct)).apply()
+        BriefWidgets.refresh(context)
+    }
 }

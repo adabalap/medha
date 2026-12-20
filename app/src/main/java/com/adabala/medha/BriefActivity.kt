@@ -483,6 +483,20 @@ class BriefActivity : AppCompatActivity() {
             isChecked = MoodTheme.shift(this@BriefActivity)
             setOnCheckedChangeListener { _, on -> MoodTheme.setShift(this@BriefActivity, on); render() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        // The widget's background: Solid by default; Soft and See-through let the
+        // wallpaper show. One control, three steps, each checked readable in WidgetLookTest.
+        box.addView(TextView(this).apply { text = getString(R.string.widget_bg_head); textSize = 12.5f; setTextColor(T.sub); typeface = HgFonts(context).soraBold },
+            LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) })
+        val bgRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        val bgNow = MoodTheme.background(this)
+        for ((pct, label) in listOf(100 to R.string.widget_bg_solid, 85 to R.string.widget_bg_soft, 70 to R.string.widget_bg_clear)) {
+            val on = pct == bgNow
+            bgRow.addView(pill(getString(label), if (on) T.disp else HgArt.withAlpha(T.text, 0x14), if (on) T.on else T.text) {
+                MoodTheme.setBackground(this, pct); renderMoods()
+            }.apply { contentDescription = getString(label) + if (on) ", " + getString(R.string.widget_bg_selected) else "" },
+                LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) })
+        }
+        box.addView(bgRow)
         // Rarely wanted and not undoable at a glance: at the foot, quiet, confirmed.
         box.addView(pill(getString(R.string.brief_clear_all), android.graphics.Color.TRANSPARENT, T.sub) { confirmClearAll() },
             LinearLayout.LayoutParams(-2, dp(40)).apply { topMargin = dp(8) })

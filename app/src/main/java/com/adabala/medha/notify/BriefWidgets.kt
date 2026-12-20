@@ -161,7 +161,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                 more = (ordered.size - shown.size).coerceAtLeast(0)
             )
             val v = RemoteViews(context.packageName, layout)
-            runCatching { v.setImageViewBitmap(R.id.widgetCanvas, painter.draw(size, wDp, hDp, theme, data)) }
+            runCatching { v.setImageViewBitmap(R.id.widgetCanvas, painter.draw(size, wDp, hDp, theme, data, MoodTheme.background(context))) }
             v.setContentDescription(R.id.widgetCanvas, spoken(context, data))
             // The background opens the full brief.
             v.setOnClickPendingIntent(R.id.widgetRoot, briefIntent(context, WidgetCodes.root(id), flags))

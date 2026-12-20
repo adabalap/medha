@@ -119,6 +119,50 @@ object WidgetLook {
         return (PHASE_STARTS.map { dayStart + it * HOUR } + (dayStart + DAY + PHASE_STARTS[0] * HOUR)).first { it > now }
     }
 
+    // ---- the thermometer's colours (pure, so the test can check them) ----
+
+    /**
+     * Mercury, as five stops across the column (dark edge, body, shine, body,
+     * dark edge). Deep violet on light paper; bright lavender-white on dark
+     * and coloured paper (v0.31.3: v0.31.2's lavender sat too close to the
+     * violet moods); red when something is late, brighter on dark paper.
+     * WidgetLookTest: at least three stops reach 3:1 on every stop of every
+     * mood, seen through the glass.
+     */
+    fun mercury(t: Theme, fever: Boolean): IntArray = c5(when {
+        fever && t.dark -> longArrayOf(0xFFE0453A, 0xFFFFB3A3, 0xFFFFF1EC, 0xFFFFC2B5, 0xFFE85848)
+        fever -> longArrayOf(0xFF7A1410, 0xFFD23A22, 0xFFFF9C85, 0xFFD23A22, 0xFF8E1A12)
+        t.dark -> longArrayOf(0xFF8C7DF0, 0xFFDCD3FF, 0xFFFFFFFF, 0xFFE6E0FF, 0xFF9586F2)
+        else -> longArrayOf(0xFF2A1D6E, 0xFF4E3AB8, 0xFF9C88F5, 0xFF5A45C8, 0xFF30227C)
+    })
+    private fun c5(v: LongArray) = IntArray(v.size) { v[it].toInt() }
+
+    /** Inside the glass: a shade on dark paper (the mercury shows against it), a tint on light. */
+    fun glassFill(t: Theme): Int = if (t.dark) 0x33000000 else (t.text and 0x00FFFFFF) or (0x0F shl 24)
+
+    /** Widget background strength, percent opaque. Solid is the default; the floor keeps text readable. */
+    const val BG_KEY = "widget_bg"
+    val BG_LEVELS = intArrayOf(100, 85, 70)
+    fun bgLevel(pct: Int): Int = BG_LEVELS.minByOrNull { kotlin.math.abs(it - pct) } ?: 100
+
+    /**
+     * How opaque to draw [t]'s panel for the chosen level: the level, or more
+     * if this theme's text would drop below 4.5:1 over a white, black or grey
+     * wallpaper at that level. Worked out from the theme's own colours, so a
+     * new mood (or the system's wallpaper colours) is covered without a table:
+     * Almanac goes to 60%, Sky stays nearly solid.
+     */
+    fun bgOpacity(t: Theme, pct: Int): Int {
+        fun readable(p: Int): Boolean {
+            val a = p * 255 / 100
+            return listOf(-1, 0xFF000000.toInt(), 0xFF808080.toInt()).all { wall ->
+                listOf(t.top, t.mid, t.bottom).all { contrast(t.text, blend(it, a, wall)) >= 4.5 } }
+        }
+        var p = bgLevel(pct)
+        while (p < 100 && !readable(p)) p += 5
+        return p.coerceAtMost(100)
+    }
+
     // ---- readability, so a new mood cannot ship unreadable ----
 
     private fun lum(c: Int): Double {

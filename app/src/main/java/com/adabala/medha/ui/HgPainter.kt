@@ -45,9 +45,21 @@ object HgArt {
     fun withAlpha(c: Int, a: Int) = (c and 0x00FFFFFF) or (a shl 24)
 
     /** The panel: a three-stop gradient corner to corner, rounded. */
-    fun panel(c: Canvas, w: Float, h: Float, t: WidgetLook.Theme, radius: Float) {
-        p.shader = LinearGradient(0f, 0f, w, h, intArrayOf(t.top, t.mid, t.bottom), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(RectF(0f, 0f, w, h), radius, radius, p)
+    /**
+     * [p] with a gradient and the given opacity. Always use this for a shader:
+     * a Paint's alpha also fades its shader, and [p] is shared, so a gradient
+     * set straight on it drew at whatever alpha the last fill left (v0.31.2:
+     * the widget panel at ~15% after the first redraw, the mercury always faint).
+     */
+    private fun shade(s: Shader, alpha: Int = 0xFF): Paint {
+        p.color = (alpha.coerceIn(0, 255) shl 24)
+        p.shader = s
+        return p
+    }
+
+    fun panel(c: Canvas, w: Float, h: Float, t: WidgetLook.Theme, radius: Float, alpha: Int = 0xFF) {
+        c.drawRoundRect(RectF(0f, 0f, w, h), radius, radius,
+            shade(LinearGradient(0f, 0f, w, h, intArrayOf(t.top, t.mid, t.bottom), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP), alpha))
         p.shader = null
     }
 
@@ -95,7 +107,7 @@ object HgArt {
         // Glass.
         val glass = glassPath(cx, top, a, by, bulbR)
         p.style = Paint.Style.FILL
-        p.color = if (lightPaper) withAlpha(t.text, 0x0F) else 0x1AFFFFFF
+        p.color = WidgetLook.glassFill(t)
         c.drawPath(glass, p)
         stroke.strokeWidth = 1.4f * d
         stroke.color = if (lightPaper) withAlpha(t.text, 0x4D) else 0x73FFFFFF
@@ -105,17 +117,12 @@ object HgArt {
         val ia = a * 0.62f
         val ir = bulbR * 0.76f
         val ly = yAt(level)
-        // Violet mercury (v0.31.2): the app's own colour, deep on light paper so
-        // it reads at a glance, lavender on dark; red when something is late.
-        val metal = when {
-            fever -> intArrayOf(0xFF7A1410.toInt(), 0xFFE0452D.toInt(), 0xFFFFB59E.toInt(), 0xFFE0452D.toInt(), 0xFF8E1A12.toInt())
-            lightPaper -> intArrayOf(0xFF2A1D6E.toInt(), 0xFF5A45C8.toInt(), 0xFFB7A6FF.toInt(), 0xFF6750D8.toInt(), 0xFF30227C.toInt())
-            else -> intArrayOf(0xFF5B4CB8.toInt(), 0xFFAE9FFF.toInt(), 0xFFF2EEFF.toInt(), 0xFFC2B6FF.toInt(), 0xFF6858C6.toInt())
-        }
+        // Mercury: deep violet on light paper, bright on dark, red when late (WidgetLook.mercury).
+        val metal = WidgetLook.mercury(t, fever)
         c.save()
         c.clipRect(cx - bulbR - d, ly - ia, cx + bulbR + d, bottom + d)
-        p.shader = LinearGradient(cx - ir, 0f, cx + ir, 0f, metal, floatArrayOf(0f, 0.28f, 0.48f, 0.66f, 1f), Shader.TileMode.CLAMP)
-        c.drawPath(glassPath(cx, ly - ia, ia, by, ir), p)
+        c.drawPath(glassPath(cx, ly - ia, ia, by, ir),
+            shade(LinearGradient(cx - ir, 0f, cx + ir, 0f, metal, floatArrayOf(0f, 0.28f, 0.48f, 0.66f, 1f), Shader.TileMode.CLAMP)))
         p.shader = null
         c.restore()
 
@@ -127,7 +134,7 @@ object HgArt {
         // Hg on the bulb.
         val hg = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = fonts.soraBold; textSize = bulbR * 0.62f; textAlign = Paint.Align.CENTER
-            color = if (fever || lightPaper) 0xFFFFFFFF.toInt() else 0xFF2B2F3A.toInt()
+            color = if (lightPaper || (fever && !t.dark)) 0xFFFFFFFF.toInt() else 0xFF2B2F3A.toInt()
         }
         c.drawText("Hg", cx, by + bulbR * 0.22f, hg)
 
@@ -251,13 +258,13 @@ data class HgWidgetData(
 class HgWidgetPainter(private val context: Context) {
     private val fonts by lazy { HgFonts(context) }
 
-    fun draw(size: HgFace.Size, wDp: Float, hDp: Float, t: WidgetLook.Theme, data: HgWidgetData): Bitmap {
+    fun draw(size: HgFace.Size, wDp: Float, hDp: Float, t: WidgetLook.Theme, data: HgWidgetData, bgPct: Int = 100): Bitmap {
         val d = context.resources.displayMetrics.density
         val fs = context.resources.configuration.fontScale.coerceIn(0.85f, 1.15f)
         val w = (wDp * d).toInt().coerceAtLeast(1); val h = (hDp * d).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        HgArt.panel(c, w.toFloat(), h.toFloat(), t, 28 * d)
+        HgArt.panel(c, w.toFloat(), h.toFloat(), t, 28 * d, WidgetLook.bgOpacity(t, bgPct) * 255 / 100)
 
         fun tp(face: Typeface, sp: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = sp * d * fs; this.color = color }
 

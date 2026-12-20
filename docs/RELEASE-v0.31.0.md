@@ -76,3 +76,18 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
 - పాదరసం | Hg, with a light rule between the two names.
 - About today: ‹ › step a day (a month back, a year ahead); the heading names
   the day and taps back to today; "Next festival: …" jumps to it.
+
+## v0.31.3
+- Fixed: the widget looked washed out and the mercury faint. The painter
+  shares one Paint, and a Paint's alpha also fades its gradient; the panel
+  and the mercury drew at whatever alpha the last fill left (the faint glass,
+  the time pill). Gradients now go through `shade()`, which sets the opacity;
+  run.sh fails on any raw gradient fill on the shared paint (with a probe).
+- Mercury colours live in WidgetLook (deep violet on light paper, bright
+  lavender-white on dark and coloured paper, red when late) behind a dark
+  backing in the glass; WidgetLookTest requires 3 of 5 stops at 3:1 on every
+  mood, phase and state.
+- Widget background: Solid (default), Soft, See-through, on the brief screen
+  under the moods. Each mood goes only as see-through as keeps its text 4.5:1
+  over a white, black or grey wallpaper (Almanac to 60%, Sky nearly solid),
+  computed from the theme's colours and tested on every mood and level.

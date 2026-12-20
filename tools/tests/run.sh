@@ -36,6 +36,21 @@ assert c.scan(bad), 'check_braces missed a class closed early'
 assert not c.scan('class B(override val x: Int) { val s = \"\"\"a \"q\"\"\"\"\" }\n'), 'false positive'
 print('check_braces probes: 2 passed')"
 
+echo "== shared paint: gradients only through shade() =="
+python3 - <<'PY'
+import re, pathlib, sys
+src = pathlib.Path("../../app/src/main/java/com/adabala/medha/ui/HgPainter.kt").read_text()
+def raw(text):
+    return [l.strip() for l in text.splitlines()
+            if (m := re.search(r"\bp\.shader\s*=\s*(\S+)", l)) and m.group(1) not in ("null", "s")]
+bad = raw(src)
+print("  raw gradient fills on the shared paint:", bad or "none")
+# Probe: the v0.31.2 line that drew the mercury at the glass's alpha must be caught.
+assert raw("        p.shader = LinearGradient(cx - ir, 0f, cx + ir, 0f, metal, null, CLAMP)"), "guard missed a raw gradient"
+print("  probe: a raw gradient fill is caught")
+sys.exit(1 if bad else 0)
+PY
+
 echo "== check_stale_mutations =="
 ./check_stale_mutations.sh
 
