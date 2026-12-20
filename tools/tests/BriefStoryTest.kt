@@ -49,9 +49,11 @@ fun main() {
     val od = s(listOf(bill, lease), at(13))
     check("an overdue bill leads: '1 bill is overdue'", od.kind == Kind.OVERDUE && od.headline == "1 bill is overdue" && od.hot)
     check("it says when it was due and what is next", od.sub == "Electricity bill was due yesterday. Next: Sign the lease at 4 PM.", od.sub)
-    val od2 = s(listOf(Thing("Call the bank", at(9), "event")), at(13))
-    check("a timed item today whose time has passed is overdue too", od2.kind == Kind.OVERDUE && od2.headline == "1 thing is overdue"
+    val od2 = s(listOf(Thing("Call the bank", at(9), "note")), at(13))
+    check("a timed task today whose time has passed is overdue too", od2.kind == Kind.OVERDUE && od2.headline == "1 thing is overdue"
         && od2.sub == "Call the bank was due at 9 AM. Nothing else today.", od2.sub)
+    val met = s(listOf(Thing("Standup", at(9), "event")), at(13))
+    check("a meeting that is over is not overdue, and is not offered as next", met.kind == Kind.CLEAR && !met.sub.contains("Standup"), met.toString())
     check("an all-day item today is not overdue at 1 PM", s(listOf(Thing("Pay rent", at(0), "date")), at(13)).kind == Kind.TODO)
 
     val soon = s(listOf(dentist, lease, parcel), at(14, 25))

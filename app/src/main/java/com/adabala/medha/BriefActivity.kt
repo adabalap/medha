@@ -190,7 +190,7 @@ class BriefActivity : AppCompatActivity() {
         val origins = face.lines.map { originOf(it) }.distinct().size
         val groups = face.lines.groupBy { BriefStory.groupOf(thingOf(it), now, offset) }
         for (g in listOf(BriefStory.Group.NOW, BriefStory.Group.TODAY, BriefStory.Group.WEEK,
-            BriefStory.Group.LATER, BriefStory.Group.ANYTIME, BriefStory.Group.WAITING)) {
+            BriefStory.Group.LATER, BriefStory.Group.ANYTIME, BriefStory.Group.WAITING, BriefStory.Group.PAST)) {
             val lines = groups[g] ?: continue
             val who = lines.mapNotNull { it.waitingOn }
             container.addView(leadView(BriefStory.lead(g, lines.size, who), g == BriefStory.Group.NOW, container))

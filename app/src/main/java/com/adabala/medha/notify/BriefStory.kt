@@ -81,6 +81,10 @@ object BriefStory {
     fun late(t: Thing, now: Long, off: Long): Boolean {
         val due = t.dueAt ?: return false
         if (t.dueInferred) return false
+        // A meeting whose time has gone is past, not late (v0.31.0): at 9:30 PM
+        // the brief said "3 things are late" for a standup and a dentist that
+        // were simply over. Only things you still owe -- bills, tasks -- run late.
+        if (passed(t, now)) return false
         val d = day(due, off) - day(now, off)
         return d < 0 || (d == 0L && timed(t, off) && due < now)
     }
@@ -224,7 +228,8 @@ object BriefStory {
             else -> "All done for today"
         }
         val waiting = things.firstOrNull { it.waitingOn != null }
-        val dated = mine.filter { it.dueAt != null && !it.dueInferred }.minByOrNull { it.dueAt!! }
+        // Next means ahead: a meeting already over is never "next" (it read "Next: …, tomorrow").
+        val dated = mine.filter { it.dueAt != null && !it.dueInferred && it.dueAt >= now && !passed(it, now) }.minByOrNull { it.dueAt!! }
         val sub = when {
             anytime.isNotEmpty() -> "${plural(anytime.size, "thing", "things")} whenever you have a minute: " +
                 "${short(anytime[0].title, 30)}."
@@ -248,7 +253,7 @@ object BriefStory {
 
     // ------------------------------------------------ brief screen leads
 
-    enum class Group { NOW, TODAY, WEEK, LATER, ANYTIME, WAITING, REVIEW, OTHER }
+    enum class Group { NOW, TODAY, WEEK, LATER, ANYTIME, WAITING, PAST, REVIEW, OTHER }
 
     /** The sentence that introduces a group on the brief screen. */
     fun lead(group: Group, count: Int, who: List<String> = emptyList(), app: String? = null): String = when (group) {
@@ -257,6 +262,7 @@ object BriefStory {
         Group.WEEK -> if (count == 1) "This week, 1 thing." else "This week, $count things."
         Group.LATER -> if (count == 1) "Later, 1 thing." else "Later, $count things."
         Group.ANYTIME -> if (count == 1) "Whenever you have a minute." else "Whenever you have a minute, $count things."
+        Group.PAST -> "Earlier today."
         Group.WAITING -> who.distinct().let {
             if (it.size == 1) "Waiting on ${it[0]}." else "Waiting on others, $count things."
         }
@@ -267,8 +273,12 @@ object BriefStory {
     }
 
     /** Which group a line belongs to on the brief screen. Waiting wins: you chase it, you do not do it. */
+    /** An event whose start has gone by. */
+    fun passed(t: Thing, now: Long): Boolean = t.kind == "event" && !t.dueInferred && t.dueAt != null && t.dueAt < now
+
     fun groupOf(t: Thing, now: Long, off: Long): Group {
         if (t.waitingOn != null) return Group.WAITING
+        if (passed(t, now)) return Group.PAST
         if (late(t, now, off)) return Group.NOW
         val due = t.dueAt ?: return Group.ANYTIME
         if (t.dueInferred) return Group.ANYTIME

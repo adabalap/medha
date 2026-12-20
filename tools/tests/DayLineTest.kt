@@ -54,7 +54,14 @@ fun main() {
     val waiting = Thing("Rental form", at(16), "note", waitingOn = "Ravi")
     val noon = at(12)
     val m = DayLine.layout(listOf(dentist, call, clash, passport, waiting), noon, ist)
-    check("a timed item whose time has passed is late (9 AM, at noon)", m.late == 2, m.toString())
+    check("meetings whose time has passed are past, not late (9 AM, at noon)", m.late == 0, m.toString())
+    val ninePm = DayLine.layout(listOf(call, dentist, Thing("Pick up the parcel", at(19), "event"), Thing("Electricity bill", at(0, 0, -1), "bill")), at(21, 30), ist)
+    check("at 9:30 PM only the unpaid bill is late; three finished meetings are not", ninePm.late == 1, ninePm.toString())
+    val nightStory = BriefStory.story(listOf(call, dentist, Thing("Pick up the parcel", at(19), "event")), at(21, 30), ist, null, null, heard = true)
+    check("…and a day of finished meetings does not say 'things are late'", nightStory.kind != Kind.OVERDUE, nightStory.toString())
+    check("a past meeting is grouped as earlier today", BriefStory.groupOf(call, noon, ist) == Group.PAST)
+    check("a task with a time that has passed is still late (you still owe it)",
+        BriefStory.late(Thing("Send the report", at(9), "note"), noon, ist))
     check("a timed item still ahead today is a bead at its time",
         m.beads.size == 1 && near(m.beads[0].at, DayLine.fractionOf(at(14, 50), ist)), m.toString())
     check("next week's item is not on today's line", m.beads.none { it.index == 3 } && m.rest == 0)
@@ -92,7 +99,7 @@ fun main() {
 
     // ---- words for screen readers
     check("described in words",
-        DayLine.describe(m, "12 PM") == "Today, now 12 PM. 2 overdue. 1 more at set times.", DayLine.describe(m, "12 PM"))
+        DayLine.describe(m, "12 PM") == "Today, now 12 PM. 1 more at set times.", DayLine.describe(m, "12 PM"))
 
     println("DayLineTest: ${total - failures}/$total passed")
     if (failures > 0) System.exit(1)
