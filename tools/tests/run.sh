@@ -51,6 +51,25 @@ print("  probe: a raw gradient fill is caught")
 sys.exit(1 if bad else 0)
 PY
 
+echo "== every text on the brief screen takes the mood's colour =="
+python3 - <<'PY'
+import re, pathlib, sys
+lay = pathlib.Path("../../app/src/main/res/layout/activity_brief.xml").read_text()
+kt = pathlib.Path("../../app/src/main/java/com/adabala/medha/BriefActivity.kt").read_text()
+def camel(i): return re.sub(r"_(\w)", lambda m: m.group(1).upper(), i)
+def unthemed(layout, code):
+    ids = re.findall(r'<TextView\b[^>]*?android:id="@\+id/(\w+)"', layout, re.S)
+    # Coloured part by part with ForegroundColorSpans, every part, in the code that sets its text.
+    by_spans = {"briefBrand"}
+    return [i for i in ids if i not in by_spans and not re.search(rf"binding\.{camel(i)}\.setTextColor\(", code)]
+bad = unthemed(lay, kt)
+print("  text views with no mood colour:", bad or "none")
+# Probe: the v0.31.3 screen (briefStorySub never coloured) must be caught.
+assert "briefStorySub" in unthemed(lay, kt.replace("binding.briefStorySub.setTextColor(", "binding.briefStorySub.setX(")), "guard missed it"
+print("  probe: an uncoloured text view is caught")
+sys.exit(1 if bad else 0)
+PY
+
 echo "== check_stale_mutations =="
 ./check_stale_mutations.sh
 
@@ -118,6 +137,10 @@ kotlinc "$SRC/notify/BriefStory.kt" BriefStoryTest.kt -include-runtime -d "$WORK
 java -jar "$WORK/story.jar"
 
 echo
+echo "== BriefUndoTest =="
+kotlinc stubs/org/json/Stubs.kt "$SRC/notify/BriefUndo.kt" BriefUndoTest.kt -include-runtime -d "$WORK/undo.jar"
+java -jar "$WORK/undo.jar"
+
 echo "== WordingGuardTest =="
 kotlinc "$SRC/notify/WordingGuard.kt" WordingGuardTest.kt -include-runtime -d "$WORK/wording.jar"
 java -jar "$WORK/wording.jar"

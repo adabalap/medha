@@ -54,6 +54,7 @@ app/src/main/java/com/adabala/medha/notify/BriefRender.kt
 app/src/main/java/com/adabala/medha/notify/BriefResolve.kt
 app/src/main/java/com/adabala/medha/notify/BriefStory.kt
 app/src/main/java/com/adabala/medha/notify/BriefTriage.kt
+app/src/main/java/com/adabala/medha/notify/BriefUndo.kt
 app/src/main/java/com/adabala/medha/notify/BriefVerbs.kt
 app/src/main/java/com/adabala/medha/notify/BriefWidgets.kt
 app/src/main/java/com/adabala/medha/notify/BriefWording.kt
@@ -103,6 +104,7 @@ app/src/main/res/drawable/ic_kind_done.xml
 app/src/main/res/drawable/ic_kind_event.xml
 app/src/main/res/drawable/ic_kind_note.xml
 app/src/main/res/drawable/ic_kind_nudge.xml
+app/src/main/res/drawable/ic_kind_waiting.xml
 app/src/main/res/drawable/ic_launcher_background.xml
 app/src/main/res/drawable/ic_launcher_foreground.xml
 app/src/main/res/drawable/ic_launcher_monochrome.xml
@@ -255,6 +257,7 @@ tools/tests/BriefRenderTest.kt
 tools/tests/BriefResolveTest.kt
 tools/tests/BriefStoryTest.kt
 tools/tests/BriefTriageTest.kt
+tools/tests/BriefUndoTest.kt
 tools/tests/CapturePolicyTest.kt
 tools/tests/ChatRequestParserTest.kt
 tools/tests/DayLineTest.kt

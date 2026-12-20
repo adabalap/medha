@@ -128,8 +128,19 @@ object HgFace {
     }
 
     /** The big number: things for today, else what is open, else zero. */
+    /** From this minute of the day the widget looks at tomorrow (v0.32.0). */
+    const val NIGHT_FROM = 21 * 60
+
     fun count(things: List<BriefStory.Thing>, now: Long, off: Long): Pair<Int, String> {
         val groups = things.map { BriefStory.groupOf(it, now, off) }
+        // After 9 PM, "6 things open" helps no one: count what tomorrow holds,
+        // unless something is still late tonight (that comes first).
+        if (minuteOfDay(now, off) >= NIGHT_FROM && groups.none { it == BriefStory.Group.NOW }) {
+            val today = Math.floorDiv(now + off, 86_400_000L)
+            val tomorrow = things.count { it.waitingOn == null && it.dueAt != null && !it.dueInferred &&
+                Math.floorDiv(it.dueAt + off, 86_400_000L) == today + 1 }
+            if (tomorrow > 0) return tomorrow to "tomorrow"
+        }
         val today = groups.count { it == BriefStory.Group.NOW || it == BriefStory.Group.TODAY }
         if (today > 0) return today to "today"
         val open = groups.count { it != BriefStory.Group.PAST && it != BriefStory.Group.WAITING }
@@ -147,7 +158,43 @@ object HgFace {
      * waiting on you, "0 things today" when the day is clear.
      */
     fun countWords(count: Int, kind: String): Pair<String, String> =
-        (if (count == 1) "thing" else "things") to (if (kind == "open") "open" else "today")
+        (if (count == 1) "thing" else "things") to (when (kind) { "open" -> "open"; "tomorrow" -> "tomorrow"; else -> "today" })
+
+    /**
+     * The festival line: today's festival; or, from [EVE_FROM] the evening
+     * before, "రేపు <tomorrow's>" so it is not a surprise in the morning.
+     */
+    const val EVE_FROM = 18 * 60
+    fun festivalLine(todayTe: String?, tomorrowTe: String?, minute: Int): String? =
+        todayTe ?: if (tomorrowTe != null && minute >= EVE_FROM) "రేపు $tomorrowTe" else null
+
+    /**
+     * What the mark at the end of a widget row is, by the item's kind. The
+     * icon says what the thing IS; only things you can finish look like
+     * something to tick (v0.32.0: a ✔ on every row read as "already done").
+     */
+    enum class Glyph(val completes: Boolean) {
+        TASK(true), BILL(true), DATE(true),
+        EVENT(false), WAITING(false), NUDGE(false), ALERT(false), NOTE(false)
+    }
+
+    /**
+     * [doable]: the item has an id and its app collects verbs, so Done can be
+     * sent. Without that nothing completes from the widget, whatever the kind.
+     */
+    fun glyph(kind: String?, waitingOn: String?, doable: Boolean): Glyph = when {
+        waitingOn != null -> Glyph.WAITING
+        kind == "nudge" -> Glyph.NUDGE
+        kind == "event" -> Glyph.EVENT
+        kind == "alert" -> Glyph.ALERT
+        kind == "bill" -> Glyph.BILL
+        kind == "date" -> Glyph.DATE
+        doable -> Glyph.TASK
+        else -> Glyph.NOTE
+    }
+
+    /** Whether tapping the row's mark completes it (otherwise the mark opens the item, like the row). */
+    fun completes(g: Glyph, doable: Boolean): Boolean = doable && g.completes
 
     /** About today steps a day at a time, this far back and ahead. */
     const val ABOUT_BACK = 30

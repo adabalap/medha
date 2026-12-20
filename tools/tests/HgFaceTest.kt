@@ -88,6 +88,29 @@ fun main() {
 
     check("day and month across a year end", HgFace.dayMonth(at(0, 0, 12), ist) == "1 Jan" && HgFace.dayMonth(at(0), ist) == "20 Dec")
 
+    // ---- v0.32.0: tomorrow at night, the festival's eve, the row marks
+    val tmr = Thing("Dentist", at(10, 0, 1), "event"); val anyT = Thing("Review deck", null, "note")
+    check("after 9 PM the count is tomorrow's", HgFace.count(listOf(tmr, anyT), at(21, 5), ist) == (1 to "tomorrow"))
+    check("…but not before 9 PM", HgFace.count(listOf(tmr, anyT), at(20, 55), ist).second != "tomorrow")
+    check("…and not while something is still late tonight",
+        HgFace.count(listOf(tmr, Thing("Pay bill", at(0, 0, -1), "bill")), at(22), ist).second == "today")
+    check("…and a guessed date tomorrow does not count", HgFace.count(listOf(Thing("Guess", at(9, 0, 1), "note", dueInferred = true), anyT), at(22), ist).second == "open")
+    check("…nor a thing waiting on someone", HgFace.count(listOf(Thing("Quote", at(9, 0, 1), "note", waitingOn = "Ravi"), anyT), at(22), ist).second == "open")
+    check("words: 1 thing tomorrow", HgFace.countWords(1, "tomorrow") == ("thing" to "tomorrow"))
+    check("festival: today's, all day", HgFace.festivalLine("భోగి", "సంక్రాంతి", 9 * 60) == "భోగి")
+    check("festival: tomorrow's, from 6 PM the day before", HgFace.festivalLine(null, "భోగి", 18 * 60) == "రేపు భోగి")
+    check("…not in the morning", HgFace.festivalLine(null, "భోగి", 11 * 60) == null)
+    check("…nothing either day, nothing", HgFace.festivalLine(null, null, 22 * 60) == null)
+    check("a task you can finish gets the box", HgFace.glyph("note", null, true) == HgFace.Glyph.TASK && HgFace.completes(HgFace.Glyph.TASK, true))
+    check("a note nobody collects verbs for is just a note, nothing to tick", HgFace.glyph("note", null, false) == HgFace.Glyph.NOTE && !HgFace.completes(HgFace.Glyph.NOTE, false))
+    check("a bill is ₹ and completes (Mark as paid)", HgFace.glyph("bill", null, true) == HgFace.Glyph.BILL && HgFace.completes(HgFace.Glyph.BILL, true))
+    check("…but not when its app can't hear it", !HgFace.completes(HgFace.glyph("bill", null, false), false))
+    check("a dated reminder completes", HgFace.completes(HgFace.glyph("date", null, true), true))
+    check("a meeting never 'completes' (it opens)", HgFace.glyph("event", null, true) == HgFace.Glyph.EVENT && !HgFace.completes(HgFace.Glyph.EVENT, true))
+    check("waiting on someone shows who, and opens", HgFace.glyph("note", "Ravi", true) == HgFace.Glyph.WAITING && !HgFace.completes(HgFace.Glyph.WAITING, true))
+    check("a stalled nudge opens its decision", HgFace.glyph("nudge", null, true) == HgFace.Glyph.NUDGE && !HgFace.completes(HgFace.Glyph.NUDGE, true))
+    check("an alert opens", !HgFace.completes(HgFace.glyph("alert", null, true), true))
+
     println("HgFaceTest: ${total - failures}/$total passed")
     if (failures > 0) System.exit(1)
 }

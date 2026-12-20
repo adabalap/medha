@@ -421,6 +421,7 @@ Licensed under the terms in the project repository.</string>
     <string name="widget_mood_shift">Changes with the day</string>
     <!-- Brief lifecycle (v0.28.0) -->
     <string name="brief_act_done">Done</string>
+    <string name="brief_act_undo">Undo</string>
     <string name="brief_act_snooze">Snooze</string>
     <string name="brief_act_not_task">Not a task</string>
     <string name="brief_act_accept">Accept</string>
@@ -430,6 +431,9 @@ Licensed under the terms in the project repository.</string>
     <string name="widget_bg_soft">Soft</string>
     <string name="widget_bg_clear">See-through</string>
     <string name="widget_bg_selected">selected</string>
+    <string name="brief_count_tomorrow">things tomorrow</string>
+    <string name="brief_count_tomorrow_one">thing tomorrow</string>
+    <string name="brief_rahu">రాహుకాలం %1$s – %2$s</string>
     <string name="brief_about_today">About today</string>
     <string name="brief_about_tomorrow">Tomorrow</string>
     <string name="brief_about_yesterday">Yesterday</string>

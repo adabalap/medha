@@ -91,3 +91,27 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
   under the moods. Each mood goes only as see-through as keeps its text 4.5:1
   over a white, black or grey wallpaper (Almanac to 60%, Sky nearly solid),
   computed from the theme's colours and tested on every mood and level.
+
+## v0.32.0
+- Thermometer: the long light streak down the tube is gone (it read as a
+  second gauge); a small glint on the bulb keeps the glass looking like glass.
+- Widget rows end in what the row IS, not a ✔ (which read as "already done"):
+  an empty box for a task you can finish, ₹ for a bill, a calendar for a
+  dated reminder, a clock for a meeting, a person for waiting on someone, an
+  hourglass for a nudge. Only a task, a bill or a reminder whose app collects
+  verbs completes from the widget; every other mark opens the item. The ₹ and
+  the person are shared with the brief screen.
+- Undo: a widget tick is held 6 seconds (the row reads "Done", the mark
+  "Undo") before it is sent; notification buttons stay immediate.
+- After 9 PM the count is tomorrow's ("2 things / tomorrow"); from 6 PM the
+  day before a festival the almanac line says "రేపు <festival>".
+- When the brief's app has gone quiet, the widget says "as of 2:10 PM".
+- Rahu kalam: in About today (for any day shown) and as a faint band beside
+  the brief screen's thermometer; checked against five published Hyderabad
+  times within 3 minutes.
+- From sunset the brief screen closes the day: "3 done today · 2 carry to tomorrow".
+- Fixed: the reworded summary "Evening Tasks / Review your records and avail 6
+  things…" passed the fact check. WordingGuard now refuses a title fused into
+  a count, and a clear day's headline must stay clear. The sentence was also
+  never given the mood's colour (dark on purple); run.sh now fails on any
+  brief-screen text view without one.

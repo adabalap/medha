@@ -62,7 +62,8 @@ object BriefWording {
                 p.edit().putLong("at", System.currentTimeMillis()).apply()
                 val r = e.generateCapped(WordingGuard.prompt(story.headline, story.sub), null, WordingGuard.MAX_TOKENS)
                 val (h, s) = WordingGuard.parse(r.text) ?: return@launch
-                if (!WordingGuard.keeps(story.headline, story.sub, h, s, story.kind == BriefStory.Kind.OVERDUE)) return@launch
+                if (!WordingGuard.keeps(story.headline, story.sub, h, s, story.kind == BriefStory.Kind.OVERDUE,
+                        clear = story.kind == BriefStory.Kind.CLEAR || story.kind == BriefStory.Kind.TOMORROW)) return@launch
                 p.edit().putString("key", key(story)).putString("head", h).putString("sub", s).apply()
                 BriefWidgets.refresh(context)
             } catch (_: Throwable) {

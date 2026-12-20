@@ -241,6 +241,18 @@ object BriefStory {
         return Story(Kind.CLEAR, head, sub)
     }
 
+    /**
+     * The day's close, from sunset: "3 done today · 2 carry to tomorrow".
+     * What you did comes first. Null before sunset, or when there is nothing
+     * to say (nothing done and nothing left).
+     */
+    fun closing(done: Int, left: Int, now: Long, sunset: Long): String? {
+        if (now < sunset || (done <= 0 && left <= 0)) return null
+        val a = if (done > 0) "$done done today" else null
+        val b = if (left > 0) "$left carry to tomorrow" else if (done > 0) "nothing left for today" else null
+        return listOfNotNull(a, b).joinToString(" · ")
+    }
+
     private fun relativeDay(due: Long?, now: Long, off: Long): String {
         if (due == null) return "any time"
         val d = day(due, off) - day(now, off)

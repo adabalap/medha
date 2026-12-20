@@ -122,16 +122,24 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         val things = lines.map { BriefStory.Thing(it.title, it.dueAt, it.kind, it.waitingOn, it.dueInferred) }
         val ordered = HgFace.order(things, now, offset).map { lines[it] to things[it] }
 
+        // Ticks held for Undo. A hold whose alarm was lost is committed here.
+        val held = BriefActionReceiver.held(context)
+        if (BriefUndo.due(held, now - 30_000L).first.isNotEmpty()) {
+            context.sendBroadcast(Intent(context, BriefActionReceiver::class.java).setAction(BriefActionReceiver.ACTION_COMMIT))
+        }
         val theme = MoodTheme.now(context, now, offset)
         val dayStart = Math.floorDiv(now + offset, 86_400_000L) * 86_400_000L - offset
         val alm = Almanac.day(dayStart, offset)
+        val tomorrowFest = Almanac.day(dayStart + 86_400_000L, offset).festival?.te
         val (lit, waxing) = Almanac.moon(now)
         val (count, countLabel) = HgFace.count(things, now, offset)
+        // The brief's app has gone quiet: say how old the picture is.
+        val asOf = (BriefLife.liveness(context, now) as? BriefLiveness.State.Stale)?.let { BriefStory.clock(it.since, offset) }
         val kolamTotal = things.count { BriefStory.groupOf(it, now, offset).let { g -> g == BriefStory.Group.NOW || g == BriefStory.Group.TODAY } } +
             BriefLife.doneToday(context, now)
         val base = HgWidgetData(
             weekdayTe = Almanac.WEEKDAYS[Math.floorMod(Math.floorDiv(now + offset, 86_400_000L) + 4, 7L).toInt()],
-            festivalTe = alm.festival?.te,
+            festivalTe = HgFace.festivalLine(alm.festival?.te, tomorrowFest, HgFace.minuteOfDay(now, offset)),
             tithiTe = alm.tithiTe,
             sunLine = "↑ ${BriefStory.clock(alm.sunrise, offset)}   ↓ ${BriefStory.clock(alm.sunset, offset)}",
             count = count, countLabel = countLabel,
@@ -140,7 +148,8 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             marks = HgFace.marks(things, now, offset),
             fever = HgFace.fever(things, now, offset),
             moonLit = lit, moonWaxing = waxing,
-            kolamTotal = kolamTotal, kolamDone = BriefLife.doneToday(context, now)
+            kolamTotal = kolamTotal, kolamDone = BriefLife.doneToday(context, now),
+            asOf = asOf
         )
         val painter = HgWidgetPainter(context)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
@@ -156,7 +165,10 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             val data = base.copy(
                 rows = shown.map { (line, thing) ->
                     val w = HgFace.whenOf(thing, line.since, now, offset)
-                    HgWidgetData.Row(w.text, w.hot, line.title, line.id != null && line.clientId in actors)
+                    val doable = line.id != null && line.clientId in actors
+                    HgWidgetData.Row(w.text, w.hot, line.title, doable,
+                        glyph = HgFace.glyph(line.kind, line.waitingOn, doable),
+                        held = line.id != null && BriefUndo.isHeld(held, line.clientId, line.id, now))
                 },
                 more = (ordered.size - shown.size).coerceAtLeast(0)
             )
@@ -174,7 +186,17 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                 v.setViewVisibility(slot.row, View.VISIBLE)
                 v.setContentDescription(slot.row, "${data.rows[i].whenText}: ${line.title}")
                 bindTap(context, v, slot.row, id, i, line, flags)
-                bindDone(context, v, slot.done, id, i, line, actors, flags)
+                val row = data.rows[i]
+                when {
+                    row.held -> bindUndo(context, v, slot.done, id, i, line, flags)
+                    HgFace.completes(row.glyph, row.doable) -> bindDone(context, v, slot.done, id, i, line, actors, flags)
+                    else -> {
+                        // The mark says what it is; tapping it opens the item, like the row.
+                        v.setViewVisibility(slot.done, View.VISIBLE)
+                        v.setContentDescription(slot.done, line.title)
+                        bindTap(context, v, slot.done, id, i, line, flags)
+                    }
+                }
             }
             mgr.updateAppWidget(id, v)
         }
@@ -186,7 +208,11 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         val phase = WidgetLook.nextPhaseAt(now, offset) + 1_000L
         val next = things.mapNotNull { it.dueAt }.filter { it > now }.minOrNull()?.plus(1_000L)
         val midnight = dayStart + 86_400_000L + 1_000L
-        BriefWidgets.scheduleNextChange(context, sections, now, offset, listOfNotNull(step, phase, next, midnight).minOrNull())
+        // 9 PM (tomorrow's count) and 6 PM (tomorrow's festival) change the picture too.
+        val night = dayStart + HgFace.NIGHT_FROM * 60_000L + 1_000L
+        val eve = dayStart + HgFace.EVE_FROM * 60_000L + 1_000L
+        BriefWidgets.scheduleNextChange(context, sections, now, offset,
+            listOfNotNull(step, phase, next, midnight, night, eve).filter { it > now }.minOrNull())
     }
 
     /** What a screen reader says for the picture. */
@@ -194,6 +220,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         add(d.weekdayTe)
         d.festivalTe?.let { add(it) }
         add(HgFace.countWords(d.count, d.countLabel).let { (a, b) -> "${d.count} $a $b" })
+        d.asOf?.let { add("as of $it") }
         if (d.fever) add("something is late")
     }.joinToString(". ") + "."
 
@@ -240,6 +267,22 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                 .putExtra(BriefActionReceiver.EXTRA_ITEM, itemId)
                 .putExtra(BriefActionReceiver.EXTRA_VERB, BriefVerbs.DONE)
                 .putExtra(BriefActionReceiver.EXTRA_ORIGIN, "widget"),
+            flags
+        ))
+    }
+
+    /** Undo, in place of the mark, while a tick is held (BriefUndo). */
+    private fun bindUndo(context: Context, v: RemoteViews, view: Int, id: Int, slot: Int, line: BriefRender.Line, flags: Int) {
+        val itemId = line.id ?: return
+        v.setViewVisibility(view, View.VISIBLE)
+        v.setContentDescription(view, context.getString(R.string.brief_act_undo) + ": " + line.title)
+        v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(
+            context, WidgetCodes.of(id, slot),
+            Intent(context, BriefActionReceiver::class.java)
+                .setAction(BriefActionReceiver.ACTION_UNDO)
+                .setData(Uri.parse("medha-brief://undo/" + Uri.encode(line.clientId) + "/" + Uri.encode(itemId)))
+                .putExtra(BriefActionReceiver.EXTRA_CLIENT, line.clientId)
+                .putExtra(BriefActionReceiver.EXTRA_ITEM, itemId),
             flags
         ))
     }
