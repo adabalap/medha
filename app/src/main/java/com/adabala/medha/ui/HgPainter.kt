@@ -52,77 +52,109 @@ object HgArt {
     }
 
     /**
+     * The glass of the Hg thermometer as one outline (v0.31.1): a rounded top,
+     * the tube's sides, and a smooth flare into the bulb on both sides, so tube
+     * and bulb read as a single piece of glass. The mercury is the same outline
+     * inset, which keeps it centred in the tube at any size.
+     */
+    private fun glassPath(cx: Float, top: Float, a: Float, by: Float, r: Float): Path {
+        val th = Math.asin((a / r).coerceAtMost(0.99f).toDouble())
+        val e = th + 0.28
+        val jy = by - Math.sqrt((r * r - a * a).toDouble()).toFloat()
+        val eDeg = Math.toDegrees(e).toFloat()
+        return Path().apply {
+            moveTo(cx - a, top + a)
+            arcTo(RectF(cx - a, top, cx + a, top + 2 * a), 180f, 180f)
+            lineTo(cx + a, jy - r * 0.35f)
+            quadTo(cx + a, jy, cx + r * sin(e).toFloat(), by - r * cos(e).toFloat())
+            arcTo(RectF(cx - r, by - r, cx + r, by + r), -90f + eDeg, 360f - 2 * eDeg)
+            quadTo(cx - a, jy, cx - a, jy - r * 0.35f)
+            close()
+        }
+    }
+
+    /**
      * The Hg thermometer. [level] 0 (5 AM, in the bulb) .. 1 (11 PM, the top).
-     * Silver mercury that reads on its paper; red when [fever] (something is
-     * late). Marks on the glass for timed things today; hollow once past.
+     * Bright silver mercury, deeper silver on light paper, red when [fever]
+     * (something is late). Marks beside the glass for timed things today,
+     * hollow once past. [nowText] sits in a pill beside the meniscus, moved in
+     * so it never leaves [maxRight].
      */
     fun thermometer(
-        c: Canvas, x: Float, y: Float, w: Float, h: Float, level: Float, marks: List<HgFace.Mark>,
-        fever: Boolean, t: WidgetLook.Theme, d: Float, fonts: HgFonts,
-        ticks: Boolean = true, labels: Boolean = false, nowText: String? = null
+        c: Canvas, cx: Float, top: Float, bottom: Float, tubeW: Float, bulbR: Float, level: Float,
+        marks: List<HgFace.Mark>, fever: Boolean, t: WidgetLook.Theme, d: Float, fonts: HgFonts,
+        labels: Boolean = false, nowText: String? = null, maxRight: Float = Float.MAX_VALUE
     ) {
-        val cx = x + w / 2
-        val bulbR = w * 0.42f
-        val bulbY = y + h - bulbR - 1.5f * d
-        val tubeW = w * 0.40f
-        val inner = tubeW * 0.62f
-        val top = y + 3 * d
-        val y0 = bulbY - bulbR * 0.55f
-        val span = y0 - top - tubeW / 2
-        fun yAt(l: Float) = y0 - span * l.coerceIn(0f, 1f)
-
-        val glass = t.glass
-        // Scale: 6 AM, noon, 6 PM.
-        if (ticks) {
-            stroke.strokeWidth = 1.2f * d; stroke.color = t.sub
-            for ((min, word) in listOf(360 to "6 AM", 720 to "noon", 1080 to "6 PM")) {
-                val ty = yAt(HgFace.level(min))
-                c.drawLine(cx - tubeW / 2 - 5 * d, ty, cx - tubeW / 2 - 1.5f * d, ty, stroke)
-                if (labels) {
-                    val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.sora; textSize = 10.5f * d; color = t.sub; textAlign = Paint.Align.RIGHT }
-                    c.drawText(word, cx - tubeW / 2 - 9 * d, ty + 3.6f * d, tp)
-                }
-            }
-        }
-        // Glass.
-        p.color = withAlpha(glass, 0x14); p.style = Paint.Style.FILL
-        val tube = RectF(cx - tubeW / 2, top, cx + tubeW / 2, bulbY)
-        c.drawRoundRect(tube, tubeW / 2, tubeW / 2, p)
-        c.drawCircle(cx, bulbY, bulbR, p)
-        stroke.strokeWidth = 1.2f * d; stroke.color = withAlpha(glass, 0x61)
-        c.drawRoundRect(tube, tubeW / 2, tubeW / 2, stroke)
-        c.drawCircle(cx, bulbY, bulbR, stroke)
-
-        // Mercury.
+        val a = tubeW / 2
+        val by = bottom - bulbR
         val lightPaper = WidgetLook.contrast(t.top, 0xFF000000.toInt()) > 10.0
-        val metal = when {
-            fever -> intArrayOf(0xFFFFD9CC.toInt(), 0xFFFF7A59.toInt(), 0xFFB3261E.toInt())
-            lightPaper -> intArrayOf(0xFFE6E9EF.toInt(), 0xFF8E97A7.toInt(), 0xFF3B4251.toInt())
-            else -> intArrayOf(0xFFFFFFFF.toInt(), 0xFFC3C9D4.toInt(), 0xFF6B7385.toInt())
-        }
-        val lv = yAt(level)
-        p.shader = LinearGradient(cx - inner / 2, 0f, cx + inner / 2, 0f, metal, null, Shader.TileMode.CLAMP)
-        c.drawRoundRect(RectF(cx - inner / 2, lv, cx + inner / 2, bulbY), inner / 2, inner / 2, p)
-        p.shader = LinearGradient(cx - bulbR, 0f, cx + bulbR, 0f, metal, null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, bulbY, bulbR * 0.74f, p)
-        p.shader = null
-        // The glint down the column.
-        p.color = 0x8CFFFFFF.toInt()
-        val glint = (bulbY - lv - bulbR).coerceAtLeast(0f)
-        if (glint > 0) c.drawRoundRect(RectF(cx - inner / 2 + inner * 0.18f, lv + 2 * d, cx - inner / 2 + inner * 0.40f, lv + 2 * d + glint), d, d, p)
-        // Hg on the bulb.
-        val hg = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.soraBold; textSize = bulbR * 0.62f; color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER }
-        c.drawText("Hg", cx, bulbY + hg.textSize * 0.36f, hg)
+        val y0 = by - bulbR * 0.35f - 4 * d
+        val y1 = top + a + 2 * d
+        fun yAt(l: Float) = y0 - (y0 - y1) * l.coerceIn(0f, 1f)
 
-        // Marks for timed things today.
+        // Glass.
+        val glass = glassPath(cx, top, a, by, bulbR)
+        p.style = Paint.Style.FILL
+        p.color = if (lightPaper) withAlpha(t.text, 0x0F) else 0x1AFFFFFF
+        c.drawPath(glass, p)
+        stroke.strokeWidth = 1.4f * d
+        stroke.color = if (lightPaper) withAlpha(t.text, 0x4D) else 0x73FFFFFF
+        c.drawPath(glass, stroke)
+
+        // Mercury: the same outline, inset, cut at the level.
+        val ia = a * 0.62f
+        val ir = bulbR * 0.76f
+        val ly = yAt(level)
+        val metal = when {
+            fever -> intArrayOf(0xFF7A1410.toInt(), 0xFFE0452D.toInt(), 0xFFFFB59E.toInt(), 0xFFE0452D.toInt(), 0xFF8E1A12.toInt())
+            lightPaper -> intArrayOf(0xFF2F3542.toInt(), 0xFF7E8797.toInt(), 0xFFD9DEE6.toInt(), 0xFF8E97A7.toInt(), 0xFF363C4A.toInt())
+            else -> intArrayOf(0xFF4A5262.toInt(), 0xFFAEB6C3.toInt(), 0xFFFFFFFF.toInt(), 0xFFC3C9D4.toInt(), 0xFF5A6272.toInt())
+        }
+        c.save()
+        c.clipRect(cx - bulbR - d, ly - ia, cx + bulbR + d, bottom + d)
+        p.shader = LinearGradient(cx - ir, 0f, cx + ir, 0f, metal, floatArrayOf(0f, 0.28f, 0.48f, 0.66f, 1f), Shader.TileMode.CLAMP)
+        c.drawPath(glassPath(cx, ly - ia, ia, by, ir), p)
+        p.shader = null
+        c.restore()
+
+        // Light on the glass.
+        stroke.color = 0x8CFFFFFF.toInt(); stroke.strokeWidth = maxOf(1.2f * d, a * 0.22f)
+        c.drawLine(cx - a * 0.55f, top + a + 3 * d, cx - a * 0.55f, by - bulbR * 0.9f, stroke)
+        c.drawArc(RectF(cx - bulbR * 0.54f, by - bulbR * 0.54f, cx - bulbR * 0.10f, by - bulbR * 0.10f), 189f, 90f, false, stroke)
+
+        // Hg on the bulb.
+        val hg = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = fonts.soraBold; textSize = bulbR * 0.62f; textAlign = Paint.Align.CENTER
+            color = if (fever || lightPaper) 0xFFFFFFFF.toInt() else 0xFF2B2F3A.toInt()
+        }
+        c.drawText("Hg", cx, by + bulbR * 0.22f, hg)
+
+        // The scale: notches on the glass; words to the left when there is room.
+        val notch = if (lightPaper) withAlpha(t.text, 0x73) else 0x99FFFFFF.toInt()
+        val words = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.sora; textSize = 11f * d; color = t.sub; textAlign = Paint.Align.RIGHT }
+        for ((min, word) in listOf(360 to "6 AM", 720 to "noon", 1080 to "6 PM")) {
+            val ny = yAt(HgFace.level(min))
+            stroke.color = notch; stroke.strokeWidth = 1.2f * d
+            c.drawLine(cx + a - d, ny, cx + a - a * 0.55f, ny, stroke)
+            if (labels) c.drawText(word, cx - a - 8 * d, ny + 4 * d, words)
+        }
+
+        // Timed things today, beside the glass.
         for (m in marks) {
             val my = yAt(m.level)
-            if (m.past) { stroke.color = t.sub; stroke.strokeWidth = 1.2f * d; c.drawCircle(cx + tubeW / 2 + 5 * d, my, 2.8f * d, stroke) }
-            else { p.color = t.accent; c.drawCircle(cx + tubeW / 2 + 5 * d, my, 3f * d, p) }
+            val mx = cx + a + 6 * d
+            if (m.past) { stroke.color = t.sub; stroke.strokeWidth = 1.2f * d; c.drawCircle(mx, my, 2.8f * d, stroke) }
+            else { p.color = t.accent; c.drawCircle(mx, my, 3f * d, p) }
         }
+
+        // Now, in a pill beside the meniscus, never past maxRight.
         if (nowText != null) {
-            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.soraBold; textSize = 12f * d; color = t.text }
-            c.drawText(nowText, cx + tubeW / 2 + 12 * d, lv + 4 * d, tp)
+            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.soraBold; textSize = 12.5f * d; color = t.text }
+            val pw = tp.measureText(nowText) + 16 * d
+            val px = minOf(cx + a + 12 * d, maxRight - pw - 2 * d)
+            p.color = if (lightPaper) withAlpha(t.text, 0x14) else 0x29FFFFFF
+            c.drawRoundRect(RectF(px, ly - 11 * d, px + pw, ly + 11 * d), 11 * d, 11 * d, p)
+            c.drawText(nowText, px + 8 * d, ly + 4.5f * d, tp)
         }
     }
 
@@ -233,12 +265,13 @@ class HgWidgetPainter(private val context: Context) {
         }
 
         val small = size == HgFace.Size.S2X2
-        val thermoW = (if (small) 24f else 28f) * d
-        val thermoX = (if (small) 8f else 10f) * d
-        HgArt.thermometer(c, thermoX, 10 * d, thermoW, h - 20 * d, data.level, data.marks, data.fever, t, d, fonts)
+        // The thermometer, thick and centred in its strip (v0.31.1).
+        val stripCx = (if (small) 23f else 27f) * d
+        HgArt.thermometer(c, stripCx, 12 * d, h - 10 * d, (if (small) 18f else 20f) * d, (if (small) 14f else 16f) * d,
+            data.level, data.marks, data.fever, t, d, fonts)
 
         // ---- the almanac column
-        val lx = thermoX + thermoW + 8 * d
+        val lx = (if (small) HgFace.SMALL_LEFT else 52f) * d
         val lw = (if (small) w.toFloat() else HgFace.LEFT_W * d) - lx - 6 * d
         var y = 11 * d
         val brand = android.text.SpannableStringBuilder().apply {

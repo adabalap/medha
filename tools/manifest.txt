@@ -145,7 +145,6 @@ app/src/main/res/layout/widget_brief_2x2.xml
 app/src/main/res/layout/widget_brief_4x2.xml
 app/src/main/res/layout/widget_brief_4x4.xml
 app/src/main/res/menu/bottom_nav.xml
-app/src/main/res/menu/brief_menu.xml
 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 app/src/main/res/values-night-v31/colors.xml

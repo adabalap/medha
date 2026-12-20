@@ -51,10 +51,14 @@ class HgThermometerView @JvmOverloads constructor(context: Context, attrs: Attri
     override fun onDraw(canvas: Canvas) {
         val t = theme ?: return
         val d = resources.displayMetrics.density
-        val tubeW = 40 * d
-        val x = width - tubeW - 46 * d
-        HgArt.thermometer(canvas, x, 0f, tubeW, height.toFloat(), shown, marks, fever, t, d, fonts,
-            ticks = true, labels = true, nowText = if (shown >= target - 0.001f) nowText else null)
+        val tubeW = 38 * d
+        val bulbR = 30 * d
+        // Room on the right for the time pill, on the left for the hour words; the glass between.
+        val pill = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.soraBold; textSize = 12.5f * d }
+            .measureText(nowText ?: "") + 16 * d
+        val cx = (width - pill - 12 * d - tubeW / 2).coerceAtLeast(bulbR + 44 * d)
+        HgArt.thermometer(canvas, cx, 2 * d, height - 2 * d, tubeW, bulbR, shown, marks, fever, t, d, fonts,
+            labels = true, nowText = if (shown >= target - 0.001f) nowText else null, maxRight = width.toFloat())
     }
 }
 

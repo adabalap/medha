@@ -196,7 +196,6 @@ Licensed under the terms in the project repository.</string>
          the recents switcher shows under the app card. -->
     <string name="brief_title">Brief</string>
     <string name="brief_empty">Nothing in the brief right now.\n\nApps you have paired with Medha post here, and whatever they post shows on the home-screen widget. Nothing has in the last day.</string>
-    <string name="brief_refresh">Refresh</string>
     <string name="brief_clear_all">Clear everything</string>
     <string name="brief_clear_all_body">Removes every app\'s section from the brief. The apps are not revoked and can post again.</string>
     <string name="brief_clear_all_confirm">Clear</string>

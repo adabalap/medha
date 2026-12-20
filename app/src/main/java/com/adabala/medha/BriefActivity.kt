@@ -87,17 +87,9 @@ class BriefActivity : AppCompatActivity() {
         binding = ActivityBriefBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // finish(), not navigateUp(): this is opened from a home-screen
-        // widget, so there is no parent in the back stack to go up to. Back
-        // and the close button both return to the launcher, which is what
-        // the system brief does.
-        binding.briefToolbar.setNavigationOnClickListener { finish() }
-        binding.briefToolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.brief_refresh -> { render(); true }
-                R.id.brief_clear_all -> { confirmClearAll(); true }
-                else -> false
-            }
+        // No top bar (v0.31.1): back closes the screen, it refreshes itself
+        // each minute while open, and "Clear everything" sits at the foot.
+    }
         }
     }
 
@@ -113,7 +105,24 @@ class BriefActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         render()
+        tick.removeCallbacks(redraw)
+        tick.postDelayed(redraw, msToNextMinute())
     }
+
+    override fun onPause() {
+        super.onPause()
+        tick.removeCallbacks(redraw)
+    }
+
+    /** While the screen is open it stays current: the time, the mercury, what apps posted. */
+    private val tick = android.os.Handler(android.os.Looper.getMainLooper())
+    private val redraw = object : Runnable {
+        override fun run() {
+            render()
+            tick.postDelayed(this, msToNextMinute())
+        }
+    }
+    private fun msToNextMinute() = 60_000L - System.currentTimeMillis() % 60_000L + 250L
 
     private fun render() {
         val now = System.currentTimeMillis()
@@ -247,9 +256,6 @@ class BriefActivity : AppCompatActivity() {
     private fun applyTheme() {
         binding.root.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(T.top, T.mid, T.bottom))
-        binding.briefToolbar.navigationIcon?.setTint(T.text)
-        binding.briefToolbar.overflowIcon?.setTint(T.text)
-        for (i in 0 until binding.briefToolbar.menu.size()) binding.briefToolbar.menu.getItem(i).icon?.setTint(T.text)
         listOf(binding.briefSummary, binding.briefAbout, binding.briefMoods).forEach { it.background = cardBg() }
         binding.briefRule.setBackgroundColor(HgArt.withAlpha(T.text, 0x1F))
         binding.briefWeekday.setTextColor(T.disp)
@@ -416,6 +422,9 @@ class BriefActivity : AppCompatActivity() {
             isChecked = MoodTheme.shift(this@BriefActivity)
             setOnCheckedChangeListener { _, on -> MoodTheme.setShift(this@BriefActivity, on); render() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        // Rarely wanted and not undoable at a glance: at the foot, quiet, confirmed.
+        box.addView(pill(getString(R.string.brief_clear_all), android.graphics.Color.TRANSPARENT, T.sub) { confirmClearAll() },
+            LinearLayout.LayoutParams(-2, dp(40)).apply { topMargin = dp(8) })
     }
 
     /**

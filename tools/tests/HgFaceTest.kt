@@ -32,7 +32,7 @@ fun main() {
     check("4x4 shows up to seven", HgFace.rows(Size.S4X4, 358f, 386f).size == 7)
     check("…and never more than its overlay has", HgFace.rows(Size.S4X4, 358f, 900f).size == 7)
     val r22 = HgFace.rows(Size.S2X2, 172f, 187f)
-    check("2x2: one row at the bottom, right of the thermometer", r22.size == 1 && r22[0].x == 40f && r22[0].y + r22[0].h == 187f - 8f)
+    check("2x2: one row at the bottom, clear of the thermometer's bulb (46dp)", r22.size == 1 && r22[0].x == 46f && r22[0].y + r22[0].h == 187f - 8f)
 
     // ---- thermometer
     check("5 AM is the bulb", HgFace.level(5 * 60) == 0f)

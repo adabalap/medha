@@ -23,7 +23,7 @@ object HgFace {
     const val ROW_H = 46f
     const val END_PAD = 6f
     const val CHECK = 40f
-    const val SMALL_LEFT = 40f
+    const val SMALL_LEFT = 46f
     const val BOTTOM_PAD = 8f
     /** Space kept under the rows for "+3 more in the brief". */
     const val MORE_H = 18f

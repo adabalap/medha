@@ -54,3 +54,13 @@ line drawables, the v0.29 palettes (Daylight, Midnight, Bubblegum, Matcha,
 Sunset, Chrome).
 
 Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
+
+## v0.31.1
+- The Hg thermometer is one piece of glass: a rounded top, the tube flaring
+  smoothly into the bulb, about 25% thicker, with bright silver mercury
+  centred in it (deeper silver on light paper) and a rounded meniscus; red
+  when something is late. Notches on the glass; the time sits in a pill
+  beside the mercury and never leaves the screen (it was cut off).
+- The brief screen has no top bar: back closes it, it refreshes itself each
+  minute while open, and "Clear everything" moved to the foot (still confirmed).
+- The 2x2's row starts at 46dp, clear of the larger bulb.
