@@ -14,7 +14,9 @@ package com.adabala.medha.notify
  * stop of its gradient AND the card on it: text and secondary text 4.5:1;
  * accent, late, and the day's name 3:1 (they are large or bold). Sky and
  * Quicksilver were deepened from the prototype for that reason: white text on
- * the bright ends of those gradients was unreadable.
+ * the bright ends of those gradients was unreadable. The accent must also be a
+ * colour, not another white (v0.31.2): Quicksilver's was white, so its "today"
+ * labels had no highlight; it is mint now, and the test checks every mood.
  *
  * Colours are ARGB; [Theme.sub] and [Theme.card] may carry alpha (they are
  * drawn on the widget bitmap, which composites them).
@@ -58,9 +60,9 @@ object WidgetLook {
         t("almanac", Phase.DUSK, false, 0xFFF8ECEA, 0xFFF3E7EE, 0xFFEEE2F1, 0xFF2B1E2E, 0xFF6E5A68, 0xFF7A2E4A, 0xFFB4560B, 0xB3FFFFFF, 0xFFC0392B, 0xFFFFFFFF),
         t("almanac", Phase.NIGHT, true, 0xFF16142B, 0xFF1C1938, 0xFF231E46, 0xFFEEEAFB, 0xFFA49FC8, 0xFFEBC874, 0xFFEBC874, 0x12FFFFFF, 0xFFFF8A65, 0xFF16142B))
     val SKY = Mood("sky",
-        t("sky", Phase.DAWN, true, 0xFF46558F, 0xFF725689, 0xFF8C5068, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFE2B8, 0x381E1E46, 0xFFFFD0C0, 0xFF46558F),
-        t("sky", Phase.DAY, true, 0xFF2C5A9C, 0xFF3A64A3, 0xFF46699F, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFE79A, 0x3D14285A, 0xFFFFC2B0, 0xFF2C5A9C),
-        t("sky", Phase.DUSK, true, 0xFF3D3880, 0xFF7A4884, 0xFF9E4C66, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFD18A, 0x40281446, 0xFFFFD0C0, 0xFF3D3880),
+        t("sky", Phase.DAWN, true, 0xFF46558F, 0xFF725689, 0xFF8C5068, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFCF8A, 0x381E1E46, 0xFFFFD0C0, 0xFF46558F),
+        t("sky", Phase.DAY, true, 0xFF2C5A9C, 0xFF3A64A3, 0xFF46699F, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFD46B, 0x3D14285A, 0xFFFFC2B0, 0xFF2C5A9C),
+        t("sky", Phase.DUSK, true, 0xFF3D3880, 0xFF7A4884, 0xFF9E4C66, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFC870, 0x40281446, 0xFFFFD0C0, 0xFF3D3880),
         t("sky", Phase.NIGHT, true, 0xFF141B38, 0xFF243258, 0xFF2E3D66, 0xFFEEF2FF, 0xBFDCE4FF, 0xFFFFFFFF, 0xFFAFC6FF, 0x12FFFFFF, 0xFFFFB09A, 0xFF141B38))
     val KOLAM = Mood("kolam",
         t("kolam", Phase.DAWN, true, 0xFF3E312B, 0xFF362B26, 0xFF2E2522, 0xFFF6F1EA, 0xFFC9BCAE, 0xFFFFFFFF, 0xFFF2B53A, 0x14FFFFFF, 0xFFFF7B63, 0xFF2E2522),
@@ -68,10 +70,10 @@ object WidgetLook {
         t("kolam", Phase.DUSK, true, 0xFF3D2C37, 0xFF342630, 0xFF2C2029, 0xFFF8EEF2, 0xFFCDB5C0, 0xFFFFFFFF, 0xFFFF9D57, 0x14FFFFFF, 0xFFFF7B63, 0xFF2C2029),
         t("kolam", Phase.NIGHT, true, 0xFF1C1B29, 0xFF181724, 0xFF15141F, 0xFFEDEBF7, 0xFFA9A6C2, 0xFFF1EDFF, 0xFFE9C46A, 0x12FFFFFF, 0xFFFF8A65, 0xFF15141F))
     val QUICKSILVER = Mood("quicksilver",
-        t("quicksilver", Phase.DAWN, true, 0xFF9E2E5C, 0xFF7A33A0, 0xFF4E33B6, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0x26FFFFFF, 0xFFFFE08A, 0xFF4E33B6),
-        t("quicksilver", Phase.DAY, true, 0xFF0D5872, 0xFF3D38BE, 0xFF5A31A3, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0x26FFFFFF, 0xFFFFE08A, 0xFF3D38BE),
-        t("quicksilver", Phase.DUSK, true, 0xFFA22D42, 0xFF862764, 0xFF552A88, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0x26FFFFFF, 0xFFFFE08A, 0xFF552A88),
-        t("quicksilver", Phase.NIGHT, true, 0xFF120F2E, 0xFF302B63, 0xFF3E2A6B, 0xFFFFFFFF, 0xE0FFFFFF, 0xFFFFFFFF, 0xFFC9C2FF, 0x1AFFFFFF, 0xFFFFB38A, 0xFF302B63))
+        t("quicksilver", Phase.DAWN, true, 0xFF9E2E5C, 0xFF7A33A0, 0xFF4E33B6, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFF9CF0DA, 0x26FFFFFF, 0xFFFFE08A, 0xFF4E33B6),
+        t("quicksilver", Phase.DAY, true, 0xFF0D5872, 0xFF3D38BE, 0xFF5A31A3, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFF9CF0DA, 0x26FFFFFF, 0xFFFFE08A, 0xFF3D38BE),
+        t("quicksilver", Phase.DUSK, true, 0xFFA22D42, 0xFF862764, 0xFF552A88, 0xFFFFFFFF, 0xEBFFFFFF, 0xFFFFFFFF, 0xFF9CF0DA, 0x26FFFFFF, 0xFFFFE08A, 0xFF552A88),
+        t("quicksilver", Phase.NIGHT, true, 0xFF120F2E, 0xFF302B63, 0xFF3E2A6B, 0xFFFFFFFF, 0xE0FFFFFF, 0xFFFFFFFF, 0xFF9CF0DA, 0x1AFFFFFF, 0xFFFFB38A, 0xFF302B63))
     private val WALL_DAY = t("wallpaper", Phase.DAY, false, 0xFFF3EDFC, 0xFFF3EDFC, 0xFFF3EDFC, 0xFF1D1A2B, 0xFF615C80, 0xFF4A3DA8, 0xFF5B4BC4, 0xFFFFFFFF, 0xFFB3261E, 0xFFFFFFFF)
     /** Follows the wallpaper on Android 12+ (BriefWidgets swaps in the system colours); these are its fallback. */
     val WALLPAPER = Mood("wallpaper", WALL_DAY.copy(phase = Phase.DAWN), WALL_DAY, WALL_DAY.copy(phase = Phase.DUSK),
@@ -122,6 +124,12 @@ object WidgetLook {
     private fun lum(c: Int): Double {
         fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
         return 0.2126 * ch((c shr 16) and 0xFF) + 0.7152 * ch((c shr 8) and 0xFF) + 0.0722 * ch(c and 0xFF)
+    }
+
+    /** How coloured a colour is: max - min of its channels, 0 for greys. */
+    fun chroma(c: Int): Int {
+        val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+        return maxOf(r, g, b) - minOf(r, g, b)
     }
 
     /** WCAG contrast ratio of two opaque colours. */

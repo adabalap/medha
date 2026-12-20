@@ -426,6 +426,11 @@ Licensed under the terms in the project repository.</string>
     <string name="brief_act_accept">Accept</string>
     <string name="brief_act_keep">Keep</string>
     <string name="brief_about_today">About today</string>
+    <string name="brief_about_tomorrow">Tomorrow</string>
+    <string name="brief_about_yesterday">Yesterday</string>
+    <string name="brief_about_prev">Previous day</string>
+    <string name="brief_about_next">Next day</string>
+    <string name="brief_about_fest_next">Next festival: %1$s, %2$s ›</string>
     <string name="brief_greet_morning">శుభోదయం</string>
     <string name="brief_greet_afternoon">శుభ మధ్యాహ్నం</string>
     <string name="brief_greet_evening">శుభ సాయంత్రం</string>

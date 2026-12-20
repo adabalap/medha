@@ -64,3 +64,15 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
 - The brief screen has no top bar: back closes it, it refreshes itself each
   minute while open, and "Clear everything" moved to the foot (still confirmed).
 - The 2x2's row starts at 46dp, clear of the larger bulb.
+
+## v0.31.2
+- Violet mercury: deep violet on light paper, lavender on dark, red when late.
+  The light/dark choice now follows the mood's own flag (the pale silver came
+  from misjudging the paper).
+- Every mood has a coloured highlight for "today" / "since…": Quicksilver's was
+  white (now mint) and Sky's was near-white (now gold). WidgetLookTest checks
+  that the accent is a colour apart from the text on every mood and phase.
+- The widget's count says what it counts: "2 things / today", "3 things / open".
+- పాదరసం | Hg, with a light rule between the two names.
+- About today: ‹ › step a day (a month back, a year ahead); the heading names
+  the day and taps back to today; "Next festival: …" jumps to it.

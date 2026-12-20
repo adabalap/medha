@@ -87,7 +87,7 @@ object HgArt {
     ) {
         val a = tubeW / 2
         val by = bottom - bulbR
-        val lightPaper = WidgetLook.contrast(t.top, 0xFF000000.toInt()) > 10.0
+        val lightPaper = !t.dark
         val y0 = by - bulbR * 0.35f - 4 * d
         val y1 = top + a + 2 * d
         fun yAt(l: Float) = y0 - (y0 - y1) * l.coerceIn(0f, 1f)
@@ -105,10 +105,12 @@ object HgArt {
         val ia = a * 0.62f
         val ir = bulbR * 0.76f
         val ly = yAt(level)
+        // Violet mercury (v0.31.2): the app's own colour, deep on light paper so
+        // it reads at a glance, lavender on dark; red when something is late.
         val metal = when {
             fever -> intArrayOf(0xFF7A1410.toInt(), 0xFFE0452D.toInt(), 0xFFFFB59E.toInt(), 0xFFE0452D.toInt(), 0xFF8E1A12.toInt())
-            lightPaper -> intArrayOf(0xFF2F3542.toInt(), 0xFF7E8797.toInt(), 0xFFD9DEE6.toInt(), 0xFF8E97A7.toInt(), 0xFF363C4A.toInt())
-            else -> intArrayOf(0xFF4A5262.toInt(), 0xFFAEB6C3.toInt(), 0xFFFFFFFF.toInt(), 0xFFC3C9D4.toInt(), 0xFF5A6272.toInt())
+            lightPaper -> intArrayOf(0xFF2A1D6E.toInt(), 0xFF5A45C8.toInt(), 0xFFB7A6FF.toInt(), 0xFF6750D8.toInt(), 0xFF30227C.toInt())
+            else -> intArrayOf(0xFF5B4CB8.toInt(), 0xFFAE9FFF.toInt(), 0xFFF2EEFF.toInt(), 0xFFC2B6FF.toInt(), 0xFF6858C6.toInt())
         }
         c.save()
         c.clipRect(cx - bulbR - d, ly - ia, cx + bulbR + d, bottom + d)
@@ -276,7 +278,8 @@ class HgWidgetPainter(private val context: Context) {
         var y = 11 * d
         val brand = android.text.SpannableStringBuilder().apply {
             append("పాదరసం", android.text.style.ForegroundColorSpan(t.accent), 0)
-            append("  Hg", android.text.style.ForegroundColorSpan(t.sub), 0)
+            append("  |  ", android.text.style.ForegroundColorSpan(HgArt.withAlpha(t.sub, 0x66)), 0)
+            append("Hg", android.text.style.ForegroundColorSpan(t.sub), 0)
         }
         y += HgArt.text(c, brand, lx, y, lw, tp(fonts.soraBold, 11.5f, t.sub)) + 3 * d
         y += HgArt.text(c, data.weekdayTe, lx, y, lw, tp(fonts.telugu, if (small) 19f else 21f, t.disp)) + 2 * d
@@ -284,7 +287,12 @@ class HgWidgetPainter(private val context: Context) {
         val num = data.count.toString()
         val base = y + big.textSize * 0.92f
         c.drawText(num, lx, base, big)
-        c.drawText(" " + data.countLabel, lx + big.measureText(num), base, tp(fonts.body, 13f, t.sub))
+        // What is counted, in two short lines beside the number: "things / today".
+        val (w1, w2) = HgFace.countWords(data.count, data.countLabel)
+        val wordP = tp(fonts.body, if (small) 12f else 13f, t.sub)
+        val wx = lx + big.measureText(num) + 6 * d
+        c.drawText(w1, wx, base - wordP.textSize * 1.1f, wordP)
+        c.drawText(w2, wx, base, wordP)
 
         if (!small) {
             val tailP = tp(fonts.body, 12f, t.sub)

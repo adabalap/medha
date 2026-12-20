@@ -93,6 +93,19 @@ object Almanac {
         return Day(rise, set, t, tithiEnd(rise, t), month, adhika, festival(dayStart, off, place, rise, set, month, adhika))
     }
 
+    /**
+     * The first local day after the one starting at [dayStart] that has a
+     * festival, within [within] days, as (its dayStart, its Day); null if none.
+     */
+    fun nextFestival(dayStart: Long, off: Long, within: Int = 400, place: Place = HYDERABAD): Pair<Long, Day>? {
+        for (i in 1..within) {
+            val ds = dayStart + i * DAY_MS
+            val d = day(ds, off, place)
+            if (d.festival != null) return ds to d
+        }
+        return null
+    }
+
     // ---------------------------------------------------------------- festivals
 
     private fun festival(dayStart: Long, off: Long, place: Place, rise: Long, set: Long, month: Int, adhika: Boolean): Festival? {

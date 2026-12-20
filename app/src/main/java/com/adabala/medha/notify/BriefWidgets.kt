@@ -193,7 +193,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
     private fun spoken(context: Context, d: HgWidgetData): String = buildList {
         add(d.weekdayTe)
         d.festivalTe?.let { add(it) }
-        add("${d.count} ${d.countLabel}")
+        add(HgFace.countWords(d.count, d.countLabel).let { (a, b) -> "${d.count} $a $b" })
         if (d.fever) add("something is late")
     }.joinToString(". ") + "."
 

@@ -140,6 +140,20 @@ object HgFace {
     private val MONTHS = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     /** "25 Nov", from the civil date of [instant] in the zone. */
+    /**
+     * The count's words on the widget, two short lines beside the number,
+     * saying what is counted (v0.31.2; "2 today" was vague): "2 things today",
+     * "1 thing today", "3 things open" when nothing is due today but things are
+     * waiting on you, "0 things today" when the day is clear.
+     */
+    fun countWords(count: Int, kind: String): Pair<String, String> =
+        (if (count == 1) "thing" else "things") to (if (kind == "open") "open" else "today")
+
+    /** About today steps a day at a time, this far back and ahead. */
+    const val ABOUT_BACK = 30
+    const val ABOUT_AHEAD = 365
+    fun aboutStep(at: Int, by: Int): Int = (at + by).coerceIn(-ABOUT_BACK, ABOUT_AHEAD)
+
     fun dayMonth(instant: Long, off: Long): String {
         val days = Math.floorDiv(instant + off, 86_400_000L)
         // Civil-from-days (Howard Hinnant), so this stays free of java.time for the JVM tests' sake.

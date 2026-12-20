@@ -38,6 +38,9 @@ fun main() {
         check("$name: button text on its button 4.5:1", WidgetLook.contrast(t.on, t.disp) >= 4.5,
             "%.2f".format(WidgetLook.contrast(t.on, t.disp)))
         check("$name: late is not the accent (it must mean one thing)", t.hot != t.accent)
+        // The highlight ("today", "since 17 Nov") must be a colour, not one more white or grey.
+        check("$name: accent is a colour, apart from the text", WidgetLook.chroma(t.accent) >= 60 &&
+            WidgetLook.chroma(t.accent) - WidgetLook.chroma(t.text) >= 50, "accent chroma ${WidgetLook.chroma(t.accent)}")
         check("$name: dark flag matches the panel", t.dark == (WidgetLook.contrast(t.top, 0xFF000000.toInt()) < WidgetLook.contrast(t.top, -1)))
     }
 

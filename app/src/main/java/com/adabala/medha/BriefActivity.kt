@@ -89,6 +89,74 @@ class BriefActivity : AppCompatActivity() {
 
         // No top bar (v0.31.1): back closes the screen, it refreshes itself
         // each minute while open, and "Clear everything" sits at the foot.
+
+        // About today steps a day at a time; the heading, once away, returns.
+        binding.briefAboutPrev.setOnClickListener { stepAbout(HgFace.aboutStep(aboutAt, -1)) }
+        binding.briefAboutNextDay.setOnClickListener { stepAbout(HgFace.aboutStep(aboutAt, 1)) }
+        binding.briefAboutHead.setOnClickListener { if (aboutAt != 0) stepAbout(0) }
+        binding.briefAboutFest.setOnClickListener { nextFest?.let { stepAbout(HgFace.aboutStep(0, it)) } }
+    }
+
+    /** Days from today that About today shows; back to today on each return to the screen. */
+    private var aboutAt = 0
+    /** The next festival after the shown day, in days from today; cached per shown day. */
+    private var nextFest: Int? = null
+    private var nextFestFor: Long = Long.MIN_VALUE
+
+    private fun stepAbout(to: Int) {
+        if (to == aboutAt) return
+        aboutAt = to
+        val off = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
+        if (!binding.briefAbout.motionOff()) TransitionManager.beginDelayedTransition(binding.briefAbout)
+        renderAbout(System.currentTimeMillis(), off)
+    }
+
+    /**
+     * About today, or the day [aboutAt] days away: its tithi, moon, sun and
+     * festival, and a line to the next festival. Every day has a tithi and a
+     * moon, so ‹ › step one day; the festival line is the jump.
+     */
+    private fun renderAbout(now: Long, offset: Long) {
+        val today = Math.floorDiv(now + offset, 86_400_000L) * 86_400_000L - offset
+        val shown = today + aboutAt * 86_400_000L
+        val alm = Almanac.day(shown, offset)
+        val at = if (aboutAt == 0) now else (alm.sunrise + alm.sunset) / 2
+        val (lit, waxing) = Almanac.moon(at)
+        binding.briefAboutHead.text = when (aboutAt) {
+            0 -> getString(R.string.brief_about_today)
+            1 -> getString(R.string.brief_about_tomorrow)
+            -1 -> getString(R.string.brief_about_yesterday)
+            else -> android.text.format.DateFormat.format("EEEE, d MMMM", shown + 12 * 3_600_000L).toString()
+        }
+        binding.briefAboutHead.setTextColor(if (aboutAt == 0) T.sub else T.accent)
+        binding.briefAboutPrev.alpha = if (aboutAt <= -HgFace.ABOUT_BACK) 0.3f else 1f
+        binding.briefAboutNextDay.alpha = if (aboutAt >= HgFace.ABOUT_AHEAD) 0.3f else 1f
+        binding.briefMoon.show(lit, waxing, T.accent, HgArt.withAlpha(T.sub, 0x47))
+        val ends = BriefStory.clock(alm.tithiEnds, offset).let {
+            if (Math.floorDiv(alm.tithiEnds + offset, 86_400_000L) > Math.floorDiv(shown + offset, 86_400_000L)) "$it ${getString(R.string.brief_about_tomorrow).lowercase()}" else it
+        }
+        binding.briefAboutTitle.text = alm.festival?.te ?: alm.tithiTe
+        binding.briefAboutTithi.text = if (alm.festival != null) getString(R.string.brief_tithi_until, alm.tithiTe, ends)
+            else "${Almanac.MONTHS[alm.month]} · ${(lit * 100).toInt()}% · ${getString(R.string.brief_tithi_until, alm.tithiTe, ends).substringAfter(" · ")}"
+        binding.briefAboutText.text = alm.festival?.about ?: ""
+        binding.briefAboutText.visibility = if (alm.festival != null) View.VISIBLE else View.GONE
+        // The sun's place only for today; other days show the arc and its times.
+        binding.briefSunArc.show(T, if (aboutAt != 0) -1f else ((now - alm.sunrise).toFloat() / (alm.sunset - alm.sunrise)).let { if (it < 0f || it > 1f) -1f else it },
+            BriefStory.clock(alm.sunrise, offset), BriefStory.clock(alm.sunset, offset))
+        // The jump to the next festival after the shown day (computed once per day shown).
+        if (nextFestFor != shown) {
+            nextFestFor = shown
+            nextFest = Almanac.nextFestival(shown, offset, within = HgFace.ABOUT_AHEAD - aboutAt)
+                ?.let { ((it.first - today) / 86_400_000L).toInt() }
+        }
+        val nf = nextFest
+        binding.briefAboutFest.visibility = if (nf == null) View.GONE else View.VISIBLE
+        if (nf != null) {
+            val d = Almanac.day(today + nf * 86_400_000L, offset)
+            binding.briefAboutFest.text = getString(R.string.brief_about_fest_next, d.festival?.te ?: "",
+                HgFace.dayMonth(today + nf * 86_400_000L + 12 * 3_600_000L, offset))
+        }
+        binding.briefAboutFest.setTextColor(T.accent)
     }
 
     /**
@@ -102,6 +170,7 @@ class BriefActivity : AppCompatActivity() {
      */
     override fun onResume() {
         super.onResume()
+        aboutAt = 0
         render()
         tick.removeCallbacks(redraw)
         tick.postDelayed(redraw, msToNextMinute())
@@ -168,7 +237,8 @@ class BriefActivity : AppCompatActivity() {
         val weekday = Almanac.WEEKDAYS[Math.floorMod(Math.floorDiv(now + offset, 86_400_000L) + 4, 7L).toInt()]
         binding.briefBrand.text = android.text.SpannableStringBuilder().apply {
             append("పాదరసం", android.text.style.ForegroundColorSpan(T.accent), 0)
-            append("  Hg", android.text.style.ForegroundColorSpan(T.sub), 0)
+            append("  |  ", android.text.style.ForegroundColorSpan(HgArt.withAlpha(T.sub, 0x66)), 0)
+            append("Hg", android.text.style.ForegroundColorSpan(T.sub), 0)
         }
         binding.briefWeekday.text = weekday
         val (count, kindOfCount) = HgFace.count(things, now, offset)
@@ -207,18 +277,8 @@ class BriefActivity : AppCompatActivity() {
         val first = pickFirst(face.lines, now, offset)
         renderFirst(first, now, offset)
 
-        // ---- about today
-        binding.briefMoon.show(lit, waxing, T.accent, HgArt.withAlpha(T.sub, 0x47))
-        val ends = BriefStory.clock(alm.tithiEnds, offset).let {
-            if (Math.floorDiv(alm.tithiEnds + offset, 86_400_000L) > Math.floorDiv(now + offset, 86_400_000L)) "$it tomorrow" else it
-        }
-        binding.briefAboutTitle.text = alm.festival?.te ?: alm.tithiTe
-        binding.briefAboutTithi.text = if (alm.festival != null) getString(R.string.brief_tithi_until, alm.tithiTe, ends)
-            else "${Almanac.MONTHS[alm.month]} · ${(lit * 100).toInt()}% · ${getString(R.string.brief_tithi_until, alm.tithiTe, ends).substringAfter(" · ")}"
-        binding.briefAboutText.text = alm.festival?.about ?: ""
-        binding.briefAboutText.visibility = if (alm.festival != null) View.VISIBLE else View.GONE
-        binding.briefSunArc.show(T, ((now - alm.sunrise).toFloat() / (alm.sunset - alm.sunrise)).let { if (it < 0f || it > 1f) -1f else it },
-            BriefStory.clock(alm.sunrise, offset), BriefStory.clock(alm.sunset, offset))
+        // ---- about today (‹ › step through the days)
+        renderAbout(now, offset)
 
         // ---- the agenda, in groups that each open with a sentence
         val origins = face.lines.map { originOf(it) }.distinct().size
@@ -262,7 +322,10 @@ class BriefActivity : AppCompatActivity() {
         binding.briefSun.setTextColor(T.sub)
         binding.briefFestival.setTextColor(T.accent)
         binding.briefGreeting.setTextColor(T.disp)
-        binding.briefAboutHead.setTextColor(T.sub)
+        binding.briefAboutHead.setTextColor(if (aboutAt == 0) T.sub else T.accent)
+        binding.briefAboutPrev.setTextColor(T.text)
+        binding.briefAboutNextDay.setTextColor(T.text)
+        binding.briefAboutFest.setTextColor(T.accent)
         binding.briefAboutTitle.setTextColor(T.disp)
         binding.briefAboutTithi.setTextColor(T.sub)
         binding.briefAboutText.setTextColor(T.sub)

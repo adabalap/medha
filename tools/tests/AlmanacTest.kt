@@ -54,6 +54,23 @@ fun main() {
     }
     println("  worst: sun ${"%.2f".format(worstSun)} min, tithi end ${"%.2f".format(worstEnd)} min, moon ${"%.4f".format(worstLit)}")
 
+    // ---- the next festival, for About today's jump (v0.31.2)
+    val t0 = System.nanoTime()
+    val next = Almanac.nextFestival(start("2026-12-20"), ist)
+    val ms = (System.nanoTime() - t0) / 1e6
+    check("next festival after 20 Dec 2026 exists", next != null)
+    if (next != null) {
+        val gap = ((next.first - start("2026-12-20")) / 86_400_000L).toInt()
+        check("…is after the day itself", gap >= 1, "$gap")
+        check("…and none in between", (1 until gap).none { Almanac.day(start("2026-12-20") + it * 86_400_000L, ist).festival != null })
+        check("…is Bhogi or Sankranti in January 2027", next.second.festival?.en?.let { it.contains("Bhogi") || it.contains("Sankranti") } == true &&
+            LocalDate.ofEpochDay((next.first + ist) / 86_400_000L).toString().startsWith("2027-01"), "${next.second.festival?.en} at +$gap days")
+        // From the day before a festival, the jump lands on it.
+        check("…from the day before, the jump is one day", Almanac.nextFestival(next.first - 86_400_000L, ist)?.first == next.first)
+    }
+    check("the jump is quick enough to run on tap (under 400 ms here)", ms < 400, "%.0f ms".format(ms))
+    check("nothing within 0 days is null", Almanac.nextFestival(start("2026-12-20"), ist, within = 0) == null)
+
     // ---- today, by name
     val today = Almanac.day(start("2026-12-20"), ist)
     check("20 Dec 2026 is Shukla Ekadashi", today.tithiTe == "శుక్ల ఏకాదశి", today.tithiTe)
