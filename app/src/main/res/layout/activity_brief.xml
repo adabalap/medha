@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The whole brief, reached by tapping the home-screen widget.
+
+  Laid out like the system's own brief detail view rather than like a
+  settings page: a large headline, a prose line under it, then each app's
+  items in a rounded card introduced by a sentence. The previous version was
+  a toolbar over a bare list, which on a nearly-empty brief read as a broken
+  screen rather than as "nothing to report".
+
+  The widget shows three rows of up to twelve and rotates through the rest,
+  so this is the only place the whole brief can be read at once. That makes
+  the tap load-bearing, and it is why overflow is kept rather than discarded
+  at write time.
+
+  A ScrollView of generated rows, not a RecyclerView: the content is bounded
+  at twelve rows across at most eight sections, so recycling buys nothing and
+  an adapter would be more moving parts than the content warrants.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:id="@+id/briefRoot"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <ScrollView
+            android:id="@+id/briefScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:scrollbars="none"
+            android:paddingBottom="32dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="20dp">
+
+                <!-- v0.31.0, after the weather app the brief sits beside: the almanac and
+                     the count on the left, the Hg thermometer on the right. The Kolam
+                     mood's muggu sits behind (HgKolamView, hidden in other moods). -->
+                <FrameLayout
+                    android:id="@+id/briefHero"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="360dp">
+                    <com.adabala.medha.ui.HgKolamView
+                        android:id="@+id/briefKolam"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingTop="4dp">
+                            <TextView android:id="@+id/briefBrand"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:fontFamily="@font/sora_semibold" android:textSize="14sp" android:text="" />
+                            <TextView android:id="@+id/briefWeekday"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:fontFamily="@font/ramabhadra" android:textSize="40sp"
+                                android:includeFontPadding="false" android:text="" />
+                            <TextView android:id="@+id/briefCount"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:fontFamily="@font/sora_semibold" android:textSize="104sp"
+                                android:letterSpacing="-0.06" android:includeFontPadding="false" android:text="" />
+                            <TextView android:id="@+id/briefCountLabel"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp" android:textSize="20sp" android:text="" />
+                            <TextView android:id="@+id/briefSun"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp" android:textSize="15sp"
+                                android:lineSpacingMultiplier="1.3" android:text="" />
+                            <TextView android:id="@+id/briefFestival"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp" android:textSize="18sp"
+                                android:visibility="gone" android:text="" />
+                        </LinearLayout>
+                        <com.adabala.medha.ui.HgThermometerView
+                            android:id="@+id/briefThermo"
+                            android:layout_width="176dp"
+                            android:layout_height="340dp"
+                            android:layout_marginTop="14dp" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <!-- The summary: a greeting, the brief's headline and sentence (BriefStory,
+                     the same words as the widget), then today hour by hour. -->
+                <LinearLayout
+                    android:id="@+id/briefSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginTop="8dp"
+                    android:padding="18dp">
+                    <TextView android:id="@+id/briefGreeting"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:fontFamily="@font/ramabhadra" android:textSize="22sp" android:text="" />
+                    <TextView
+                        android:id="@+id/briefStory"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="@font/sora_semibold"
+                        android:textSize="19sp"
+                        android:letterSpacing="-0.01"
+                        android:text="" />
+                    <TextView
+                        android:id="@+id/briefStorySub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textSize="15sp"
+                        android:lineSpacingMultiplier="1.15"
+                        android:text="" />
+                    <View android:id="@+id/briefRule"
+                        android:layout_width="match_parent" android:layout_height="1dp"
+                        android:layout_marginTop="14dp" android:layout_marginBottom="12dp" />
+                    <HorizontalScrollView
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:scrollbars="none">
+                        <LinearLayout android:id="@+id/briefStrip"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+                </LinearLayout>
+
+                <!-- The one thing: Don't miss / Don't let this slide / Do this first / Start here. -->
+                <FrameLayout
+                    android:id="@+id/briefFirst"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp" />
+
+                <!-- About today: the moon, the tithi or festival and why it matters, the sun. -->
+                <LinearLayout
+                    android:id="@+id/briefAbout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginTop="14dp"
+                    android:padding="18dp">
+                    <!-- ‹ › step a day; the heading names the day and taps back to today. -->
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="-10dp" android:layout_marginEnd="-10dp"
+                        android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:id="@+id/briefAboutHead"
+                            android:layout_width="0dp" android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/sora_semibold" android:textSize="12.5sp"
+                            android:text="@string/brief_about_today" />
+                        <TextView android:id="@+id/briefAboutPrev"
+                            android:layout_width="44dp" android:layout_height="44dp"
+                            android:gravity="center" android:textSize="22sp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/brief_about_prev"
+                            android:text="‹" />
+                        <TextView android:id="@+id/briefAboutNextDay"
+                            android:layout_width="44dp" android:layout_height="44dp"
+                            android:gravity="center" android:textSize="22sp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/brief_about_next"
+                            android:text="›" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal" android:gravity="center_vertical">
+                        <com.adabala.medha.ui.HgMoonView android:id="@+id/briefMoon"
+                            android:layout_width="52dp" android:layout_height="52dp" />
+                        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                            android:layout_height="wrap_content" android:orientation="vertical"
+                            android:layout_marginStart="14dp">
+                            <TextView android:id="@+id/briefAboutTitle"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:textSize="20sp" android:text="" />
+                            <TextView android:id="@+id/briefAboutTithi"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:textSize="14.5sp" android:text="" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <TextView android:id="@+id/briefAboutText"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp" android:textSize="14sp"
+                        android:lineSpacingMultiplier="1.2" android:text="" />
+                    <com.adabala.medha.ui.HgSunArcView android:id="@+id/briefSunArc"
+                        android:layout_width="match_parent" android:layout_height="100dp"
+                        android:layout_marginTop="8dp" />
+                    <TextView android:id="@+id/briefAboutFest"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:minHeight="44dp" android:gravity="center_vertical"
+                        android:fontFamily="@font/sora_semibold" android:textSize="13sp"
+                        android:background="?attr/selectableItemBackground"
+                        android:text="" />
+                </LinearLayout>
+
+                <!-- Sections are generated into here; see BriefActivity. -->
+                <LinearLayout
+                    android:id="@+id/briefContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingTop="4dp" />
+
+                <!-- Mood: five swatches and the "Changes with the day" switch. -->
+                <LinearLayout
+                    android:id="@+id/briefMoods"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginTop="18dp"
+                    android:padding="18dp" />
+                <TextView
+                    android:id="@+id/briefEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="28dp"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:text="@string/brief_empty"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
