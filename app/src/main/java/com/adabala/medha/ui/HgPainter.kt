@@ -23,7 +23,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The typefaces the brief draws with; the system's Telugu face covers body Telugu. */
-class HgFonts(context: Context) {
+class HgFonts(private val context: Context) {
     private fun f(id: Int) = runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
     val sora: Typeface = f(R.font.sora_regular) ?: Typeface.DEFAULT
     val soraBold: Typeface = f(R.font.sora_semibold) ?: Typeface.DEFAULT_BOLD
