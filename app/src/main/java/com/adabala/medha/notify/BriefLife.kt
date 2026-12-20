@@ -39,6 +39,24 @@ object BriefLife {
                 .map { BriefVerbs.Pending(it.clientId, it.itemId, it.verb, it.until) }
         }.getOrDefault(emptyList())
 
+    // ---- things done today: the Kolam mood draws one petal for each.
+    private const val DONE_PREFS = "brief_done"
+
+    private fun dayIndex(now: Long) = Math.floorDiv(now + BriefPolicy.deviceOffset(now), 86_400_000L)
+
+    private fun countDone(context: Context, now: Long) = runCatching {
+        val prefs = context.getSharedPreferences(DONE_PREFS, Context.MODE_PRIVATE)
+        val today = dayIndex(now)
+        val n = if (prefs.getLong("day", -1) == today) prefs.getInt("count", 0) else 0
+        prefs.edit().putLong("day", today).putInt("count", n + 1).apply()
+    }
+
+    /** How many things were marked Done today, on any surface. */
+    fun doneToday(context: Context, now: Long): Int = runCatching {
+        val prefs = context.getSharedPreferences(DONE_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getLong("day", -1) == dayIndex(now)) prefs.getInt("count", 0) else 0
+    }.getOrDefault(0)
+
     /**
      * Records a person's verb on an item, takes its notification and any
      * scheduled alert down, and redraws. Returns false for an unknown verb.
@@ -51,6 +69,7 @@ object BriefLife {
             db.actionAdd(now, clientId, itemId, verb, until, origin)
             db.actionsPrune(now - PRUNE_MS)
         }
+        if (verb == BriefVerbs.DONE) countDone(context, now)
         if (verb != BriefVerbs.ACCEPT) {
             cancelFor(context, clientId, itemId)
             runCatching {

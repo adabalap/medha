@@ -60,6 +60,11 @@ kotlinc "$SRC/notify/Almanac.kt" AlmanacTest.kt \
   -include-runtime -d "$WORK/almanac.jar"
 java -jar "$WORK/almanac.jar"
 
+echo "== HgFaceTest =="
+kotlinc "$SRC/notify/BriefStory.kt" "$SRC/notify/HgFace.kt" HgFaceTest.kt \
+  -include-runtime -d "$WORK/hgface.jar"
+java -jar "$WORK/hgface.jar"
+
 echo "== DayLineTest =="
 kotlinc "$SRC/notify/BriefStory.kt" "$SRC/notify/DayLine.kt" DayLineTest.kt \
   -include-runtime -d "$WORK/dayline.jar"

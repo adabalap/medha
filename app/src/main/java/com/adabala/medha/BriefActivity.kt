@@ -2,8 +2,6 @@ package com.adabala.medha
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.LinearGradient
-import android.graphics.Shader
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -20,8 +18,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.view.doOnLayout
 import com.adabala.medha.databinding.ActivityBriefBinding
 import com.adabala.medha.notify.BriefJson
 import com.adabala.medha.notify.BriefDismiss
@@ -31,7 +27,16 @@ import com.adabala.medha.data.MedhaDatabase
 import com.adabala.medha.diag.Diagnostics
 import com.adabala.medha.notify.BriefPolicy
 import com.adabala.medha.notify.BriefRender
-import com.adabala.medha.notify.DayLine
+import com.adabala.medha.notify.Almanac
+import com.adabala.medha.notify.HgFace
+import com.adabala.medha.notify.MoodTheme
+import com.adabala.medha.notify.WidgetThemePicker
+import com.adabala.medha.ui.HgArt
+import com.adabala.medha.ui.HgFonts
+import com.adabala.medha.ui.HgMoonView
+import com.adabala.medha.ui.motionOff
+import android.widget.FrameLayout
+import android.transition.TransitionManager
 import com.adabala.medha.notify.BriefTriage
 import com.adabala.medha.notify.NotificationHub
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -63,6 +68,15 @@ class BriefActivity : AppCompatActivity() {
     /** Clients that collect verbs (they send heartbeats); refreshed each render. */
     private var actors: Set<String> = emptySet()
 
+    /** The mood being drawn (MoodTheme), resolved each render. */
+    private var T: WidgetLook.Theme = WidgetLook.ALMANAC.day
+
+    /** The mercury rises once per opening, not on every redraw. */
+    private var risen = false
+
+    /** Things done today at the last render: a new one draws its Kolam petal. */
+    private var lastDone = -1
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Material You, on this screen too. Must run before any view is
@@ -77,8 +91,6 @@ class BriefActivity : AppCompatActivity() {
         // widget, so there is no parent in the back stack to go up to. Back
         // and the close button both return to the launcher, which is what
         // the system brief does.
-        paintHeadline()
-
         binding.briefToolbar.setNavigationOnClickListener { finish() }
         binding.briefToolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -101,44 +113,6 @@ class BriefActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         render()
-    }
-
-    /**
-     * Sweeps the headline through the brief's own palette.
-     *
-     * The colours are the kind_* ones the rows already use, not a set picked
-     * for this one view, so the headline reads as the top of the same screen
-     * rather than decoration bolted onto it. They carry values-night
-     * variants, so dark mode re-resolves them when the activity is recreated
-     * and nothing here has to know which mode it is in.
-     *
-     * Only the BRAND is painted. It sits in a capsule beside the tagline,
-     * which stays in secondary text: a gradient across the whole sentence
-     * made the capsule noisy and left nothing for "పాదరసం" to stand out
-     * against.
-     *
-     * doOnLayout, not post: a shader needs the view's width, and at the end
-     * of onCreate that is still zero. The brand is wrap_content and capped
-     * at one line, so its width is exactly the text and the sweep lands on
-     * the glyphs rather than trailing off into empty space.
-     */
-    private fun paintHeadline() {
-        binding.briefHeadline.doOnLayout { v ->
-            val tv = v as android.widget.TextView
-            val w = tv.width.toFloat()
-            if (w <= 0f) return@doOnLayout
-            tv.paint.shader = LinearGradient(
-                0f, 0f, w, 0f,
-                intArrayOf(
-                    ContextCompat.getColor(this, R.color.kind_date),
-                    ContextCompat.getColor(this, R.color.kind_bill),
-                    ContextCompat.getColor(this, R.color.kind_event)
-                ),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            tv.invalidate()
-        }
     }
 
     private fun render() {
@@ -173,22 +147,75 @@ class BriefActivity : AppCompatActivity() {
             heard = live !is BriefLiveness.State.Unknown || things.isNotEmpty(), review = review
         )
         val (headline, sub) = BriefWording.shown(this, story)
+        T = MoodTheme.now(this, now, offset)
+        applyTheme()
         binding.briefStory.text = headline
-        // Overdue and stale keep their fixed colour, like the widget's.
-        binding.briefStory.setTextColor(
-            if (story.hot) getColor(R.color.band_overdue)
-            else com.google.android.material.color.MaterialColors.getColor(binding.briefStory, android.R.attr.textColorPrimary)
-        )
+        binding.briefStory.setTextColor(if (story.hot) T.hot else T.text)
         binding.briefStorySub.text = sub
-        applyDaylight(now, offset)
-
-        // The day line: the same rule as the headline and the groups below.
-        binding.briefDay.show(DayLine.layout(things, now, offset), BriefStory.clock(now, offset))
         binding.briefEmpty.visibility = if (story.kind == BriefStory.Kind.EMPTY) View.VISIBLE else View.GONE
+
+        // ---- the almanac and the count (after the weather app's opening)
+        val dayStart = Math.floorDiv(now + offset, 86_400_000L) * 86_400_000L - offset
+        val alm = Almanac.day(dayStart, offset)
+        val (lit, waxing) = Almanac.moon(now)
+        val weekday = Almanac.WEEKDAYS[Math.floorMod(Math.floorDiv(now + offset, 86_400_000L) + 4, 7L).toInt()]
+        binding.briefBrand.text = android.text.SpannableStringBuilder().apply {
+            append("పాదరసం", android.text.style.ForegroundColorSpan(T.accent), 0)
+            append("  Hg", android.text.style.ForegroundColorSpan(T.sub), 0)
+        }
+        binding.briefWeekday.text = weekday
+        val (count, kindOfCount) = HgFace.count(things, now, offset)
+        binding.briefCount.text = count.toString()
+        binding.briefCountLabel.text = getString(when (kindOfCount) {
+            "today" -> if (count == 1) R.string.brief_count_today_one else R.string.brief_count_today
+            "open" -> R.string.brief_count_open
+            else -> R.string.brief_count_clear
+        })
+        binding.briefSun.text = "↑ ${BriefStory.clock(alm.sunrise, offset)}   ↓ ${BriefStory.clock(alm.sunset, offset)}\n" +
+            android.text.format.DateFormat.format("EEEE, d MMMM", now)
+        binding.briefFestival.visibility = if (alm.festival != null) View.VISIBLE else View.GONE
+        binding.briefFestival.text = alm.festival?.te ?: ""
+        binding.briefThermo.show(T, HgFace.level(HgFace.minuteOfDay(now, offset)), HgFace.marks(things, now, offset),
+            HgFace.fever(things, now, offset), BriefStory.clock(now, offset), rise = !risen,
+            spoken = "Mercury at ${BriefStory.clock(now, offset)}" + if (HgFace.fever(things, now, offset)) ", running warm: something is late" else "")
+        risen = true
+
+        // ---- the Kolam mood's muggu: one petal per thing on today's list
+        val done = BriefLife.doneToday(this, now)
+        val todayCount = things.count { BriefStory.groupOf(it, now, offset).let { g -> g == BriefStory.Group.NOW || g == BriefStory.Group.TODAY } }
+        binding.briefKolam.visibility = if (T.mood == "kolam") View.VISIBLE else View.GONE
+        if (T.mood == "kolam") binding.briefKolam.show(todayCount + done, done, T.accent, HgArt.withAlpha(T.text, 0x29), lastDone in 0 until done)
+        lastDone = done
+
+        // ---- the summary: greeting and today hour by hour
+        binding.briefGreeting.text = getString(when (WidgetLook.phaseAt(now, offset)) {
+            WidgetLook.Phase.DAWN -> R.string.brief_greet_morning
+            WidgetLook.Phase.DAY -> if (HgFace.minuteOfDay(now, offset) < 12 * 60) R.string.brief_greet_morning else R.string.brief_greet_afternoon
+            WidgetLook.Phase.DUSK -> R.string.brief_greet_evening
+            WidgetLook.Phase.NIGHT -> R.string.brief_greet_night
+        })
+        renderStrip(face.lines, now, offset, lit, waxing)
+
+        // ---- the one thing
+        val first = pickFirst(face.lines, now, offset)
+        renderFirst(first, now, offset)
+
+        // ---- about today
+        binding.briefMoon.show(lit, waxing, T.accent, HgArt.withAlpha(T.sub, 0x47))
+        val ends = BriefStory.clock(alm.tithiEnds, offset).let {
+            if (Math.floorDiv(alm.tithiEnds + offset, 86_400_000L) > Math.floorDiv(now + offset, 86_400_000L)) "$it tomorrow" else it
+        }
+        binding.briefAboutTitle.text = alm.festival?.te ?: alm.tithiTe
+        binding.briefAboutTithi.text = if (alm.festival != null) getString(R.string.brief_tithi_until, alm.tithiTe, ends)
+            else "${Almanac.MONTHS[alm.month]} · ${(lit * 100).toInt()}% · ${getString(R.string.brief_tithi_until, alm.tithiTe, ends).substringAfter(" · ")}"
+        binding.briefAboutText.text = alm.festival?.about ?: ""
+        binding.briefAboutText.visibility = if (alm.festival != null) View.VISIBLE else View.GONE
+        binding.briefSunArc.show(T, ((now - alm.sunrise).toFloat() / (alm.sunset - alm.sunrise)).let { if (it < 0f || it > 1f) -1f else it },
+            BriefStory.clock(alm.sunrise, offset), BriefStory.clock(alm.sunset, offset))
 
         // ---- the agenda, in groups that each open with a sentence
         val origins = face.lines.map { originOf(it) }.distinct().size
-        val groups = face.lines.groupBy { BriefStory.groupOf(thingOf(it), now, offset) }
+        val groups = face.lines.filter { it !== first }.groupBy { BriefStory.groupOf(thingOf(it), now, offset) }
         for (g in listOf(BriefStory.Group.NOW, BriefStory.Group.TODAY, BriefStory.Group.WEEK,
             BriefStory.Group.LATER, BriefStory.Group.ANYTIME, BriefStory.Group.WAITING, BriefStory.Group.PAST)) {
             val lines = groups[g] ?: continue
@@ -206,6 +233,189 @@ class BriefActivity : AppCompatActivity() {
         }
 
         renderOpenItems(open, now, offset, container)
+        renderMoods()
+    }
+
+    // ------------------------------------------------------------------ v0.31.0 sections
+
+    private fun cardBg(radius: Float = 28f) = android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = radius * resources.displayMetrics.density
+        setColor(T.card)
+    }
+
+    /** The mood on every surface of the screen: the panel behind, cards, text. */
+    private fun applyTheme() {
+        binding.root.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(T.top, T.mid, T.bottom))
+        binding.briefToolbar.navigationIcon?.setTint(T.text)
+        binding.briefToolbar.overflowIcon?.setTint(T.text)
+        for (i in 0 until binding.briefToolbar.menu.size()) binding.briefToolbar.menu.getItem(i).icon?.setTint(T.text)
+        listOf(binding.briefSummary, binding.briefAbout, binding.briefMoods).forEach { it.background = cardBg() }
+        binding.briefRule.setBackgroundColor(HgArt.withAlpha(T.text, 0x1F))
+        binding.briefWeekday.setTextColor(T.disp)
+        binding.briefCount.setTextColor(T.text)
+        binding.briefCountLabel.setTextColor(T.text)
+        binding.briefSun.setTextColor(T.sub)
+        binding.briefFestival.setTextColor(T.accent)
+        binding.briefGreeting.setTextColor(T.disp)
+        binding.briefAboutHead.setTextColor(T.sub)
+        binding.briefAboutTitle.setTextColor(T.disp)
+        binding.briefAboutTithi.setTextColor(T.sub)
+        binding.briefAboutText.setTextColor(T.sub)
+        binding.briefEmpty.setTextColor(T.sub)
+        window.statusBarColor = T.top
+        androidx.core.view.WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !T.dark
+    }
+
+    /** Today hour by hour, like the weather app's hourly strip: now, then each thing at its time. */
+    private fun renderStrip(lines: List<BriefRender.Line>, now: Long, offset: Long, lit: Float, waxing: Boolean) {
+        val strip = binding.briefStrip
+        strip.removeAllViews()
+        val today = lines.filter {
+            BriefStory.groupOf(thingOf(it), now, offset).let { g ->
+                g == BriefStory.Group.NOW || g == BriefStory.Group.TODAY || g == BriefStory.Group.PAST }
+        }.sortedWith(compareBy({ if (BriefStory.late(thingOf(it), now, offset)) 0 else 1 }, { it.dueAt ?: Long.MAX_VALUE }))
+        val before = today.filter { BriefStory.late(thingOf(it), now, offset) || BriefStory.passed(thingOf(it), now) }
+        val after = today - before.toSet()
+        fun col(top: String, topColor: Int, icon: View, name: String, dim: Boolean = false, line: BriefRender.Line? = null) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                minimumWidth = dp(78)
+                setPadding(dp(4), 0, dp(4), 0)
+                alpha = if (dim) 0.5f else 1f
+                addView(TextView(context).apply { text = top; textSize = 13f; setTextColor(topColor); typeface = HgFonts(context).soraBold
+                    gravity = android.view.Gravity.CENTER })
+                addView(icon, LinearLayout.LayoutParams(dp(36), dp(36)).apply { topMargin = dp(8) })
+                addView(TextView(context).apply { text = name; textSize = 12f; setTextColor(T.sub); maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END; gravity = android.view.Gravity.CENTER
+                    maxWidth = dp(76) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+                if (line != null) setOnClickListener { openItem(line) }
+            }
+        fun tile(kind: String?, tint: Int) = FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(HgArt.withAlpha(tint, 0x26)) }
+            addView(ImageView(context).apply { setImageResource(BriefIcons.icon(kind)); setColorFilter(tint) },
+                FrameLayout.LayoutParams(dp(18), dp(18), android.view.Gravity.CENTER))
+        }
+        fun lineCol(l: BriefRender.Line): View {
+            val late = BriefStory.late(thingOf(l), now, offset)
+            val top = when {
+                late -> "late"
+                l.dueAt != null && BriefStory.timed(thingOf(l), offset) -> BriefStory.clock(l.dueAt, offset).removeSuffix(" AM").removeSuffix(" PM")
+                else -> "today"
+            }
+            return col(top, if (late) T.hot else T.text, tile(l.kind, if (late) T.hot else T.accent),
+                l.title.substringBefore(" · ").take(28), dim = BriefStory.passed(thingOf(l), now), line = l)
+        }
+        before.forEach { strip.addView(lineCol(it)) }
+        val moon = HgMoonView(this).apply { show(lit, waxing, T.accent, HgArt.withAlpha(T.sub, 0x47)) }
+        strip.addView(col(getString(R.string.brief_now), T.accent, FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(HgArt.withAlpha(T.accent, 0x26)) }
+            addView(moon, FrameLayout.LayoutParams(dp(20), dp(20), android.view.Gravity.CENTER))
+        }, BriefStory.clock(now, offset)))
+        after.forEach { strip.addView(lineCol(it)) }
+    }
+
+    /** The one thing worth doing now: late, else next timed, else first today, else the oldest open. */
+    private fun pickFirst(lines: List<BriefRender.Line>, now: Long, offset: Long): BriefRender.Line? {
+        val mine = lines.filter { it.waitingOn == null }
+        return mine.firstOrNull { BriefStory.late(thingOf(it), now, offset) }
+            ?: mine.filter { BriefStory.groupOf(thingOf(it), now, offset) == BriefStory.Group.TODAY && BriefStory.timed(thingOf(it), offset) }
+                .minByOrNull { it.dueAt ?: Long.MAX_VALUE }
+            ?: mine.firstOrNull { BriefStory.groupOf(thingOf(it), now, offset) == BriefStory.Group.TODAY }
+            ?: mine.filter { BriefStory.groupOf(thingOf(it), now, offset) == BriefStory.Group.ANYTIME }.firstOrNull()
+    }
+
+    private fun renderFirst(line: BriefRender.Line?, now: Long, offset: Long) {
+        val holder = binding.briefFirst
+        holder.removeAllViews()
+        if (line == null) { holder.visibility = View.GONE; return }
+        holder.visibility = View.VISIBLE
+        val t = thingOf(line)
+        val late = BriefStory.late(t, now, offset)
+        val label = getString(when {
+            late -> R.string.brief_first_late
+            line.dueAt != null && BriefStory.timed(t, offset) -> R.string.brief_first_next
+            BriefStory.groupOf(t, now, offset) == BriefStory.Group.TODAY -> R.string.brief_first_today
+            else -> R.string.brief_first_start
+        })
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg()
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        card.addView(TextView(this).apply { text = label; textSize = 12.5f; setTextColor(if (late) T.hot else T.accent); typeface = HgFonts(context).soraBold })
+        card.addView(TextView(this).apply { text = line.title; textSize = 19f; setTextColor(T.text); setTypeface(HgFonts(context).bodyMedium)
+            setPadding(0, dp(8), 0, 0) })
+        val meta = listOfNotNull(
+            line.dueAt?.takeIf { BriefStory.timed(t, offset) }?.let { BriefStory.clock(it, offset) },
+            line.text.takeIf { it.isNotBlank() } ?: line.mark.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
+        if (meta.isNotBlank()) card.addView(TextView(this).apply { text = meta; textSize = 13.5f; setTextColor(if (late) T.hot else T.sub)
+            setPadding(0, dp(4), 0, 0) })
+        val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0) }
+        val doable = line.id != null && line.clientId in actors
+        if (doable) {
+            acts.addView(pill(getString(R.string.brief_act_done), T.disp, T.on) { act(line, BriefVerbs.DONE, null, card) })
+            acts.addView(pill(getString(R.string.brief_not_now), HgArt.withAlpha(T.disp, 0x21), T.disp) {
+                act(line, BriefVerbs.SNOOZE, BriefVerbs.until(BriefVerbs.Snooze.LATER_TODAY, System.currentTimeMillis()), card)
+            })
+        }
+        acts.addView(pill(getString(R.string.brief_open_note), android.graphics.Color.TRANSPARENT, T.disp) { openItem(line) })
+        card.addView(acts)
+        if (doable) card.setOnLongClickListener { showVerbs(line); true }
+        holder.addView(card)
+    }
+
+    /** A rounded button in the mood's colours, 40dp tall. */
+    private fun pill(label: String, bg: Int, fg: Int, onClick: () -> Unit): View = TextView(this).apply {
+        text = label; textSize = 14f; setTextColor(fg); setTypeface(HgFonts(context).bodyMedium)
+        gravity = android.view.Gravity.CENTER
+        minHeight = dp(40); minWidth = dp(64)
+        setPadding(dp(16), 0, dp(16), 0)
+        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(bg) }
+        isClickable = true; isFocusable = true
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(8) }
+    }
+
+    /** Five swatches and the "Changes with the day" switch. */
+    private fun renderMoods() {
+        val box = binding.briefMoods
+        box.removeAllViews()
+        box.addView(TextView(this).apply { text = getString(R.string.brief_mood_head); textSize = 12.5f; setTextColor(T.sub); typeface = HgFonts(context).soraBold })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        val now = System.currentTimeMillis()
+        val offset = BriefPolicy.deviceOffset(now)
+        val current = WidgetLook.mood(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(WidgetLook.THEME_KEY, null))
+        for (m in WidgetLook.MOODS) {
+            val mt = WidgetLook.at(m, now, offset, MoodTheme.shift(this))
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                isClickable = true; isFocusable = true
+                contentDescription = WidgetThemePicker.label(this@BriefActivity, m)
+                setOnClickListener { MoodTheme.setMood(this@BriefActivity, m.key); risen = false; render() }
+            }
+            cell.addView(View(this).apply {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(mt.top, mt.mid, mt.bottom)).apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    if (m === current) setStroke(dp(3), T.disp) else setStroke(dp(1), HgArt.withAlpha(T.text, 0x33))
+                }
+            }, LinearLayout.LayoutParams(dp(46), dp(46)))
+            cell.addView(TextView(this).apply {
+                text = WidgetThemePicker.label(this@BriefActivity, m).substringBefore(" (")
+                textSize = 11.5f; setTextColor(if (m === current) T.text else T.sub); gravity = android.view.Gravity.CENTER
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
+            row.addView(cell)
+        }
+        box.addView(row)
+        box.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = getString(R.string.widget_mood_shift); setTextColor(T.text)
+            isChecked = MoodTheme.shift(this@BriefActivity)
+            setOnCheckedChangeListener { _, on -> MoodTheme.setShift(this@BriefActivity, on); render() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
 
     /**
@@ -236,11 +446,64 @@ class BriefActivity : AppCompatActivity() {
             // things it found but nobody committed to. One tap to accept or
             // reject each, instead of a bucket-wide dismiss.
             val review = group.all { it.clientId in actors && it.id != null }
+            if (review) {
+                container.addView(deck(group, container))
+                return@forEach
+            }
             container.addView(originHeader(key, group, container, review))
             // Already under the app's own heading, so repeating it on every
             // row is noise.
             container.addView(bandCard(group, false, container, review))
         }
+    }
+
+    /**
+     * Found in your notes, as a deck (v0.31.0): one card at a time, Keep or
+     * Not a task, the card flicks away and the next rises. Two cards peek
+     * underneath so you can see how many are left.
+     */
+    private fun deck(group: List<BriefRender.Line>, parent: ViewGroup): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(22), 0, 0)
+        addView(TextView(context).apply {
+            text = getString(R.string.brief_deck_head, group.size); textSize = 17f; setTextColor(T.text)
+            setPadding(dp(2), 0, dp(2), dp(10))
+        })
+        val stack = FrameLayout(context)
+        val top = group.first()
+        for (depth in minOf(2, group.size - 1) downTo 1) {
+            stack.addView(View(context).apply { background = cardBg(22f); alpha = 1f - depth * 0.3f },
+                FrameLayout.LayoutParams(-1, dp(132)).apply {
+                    topMargin = dp(8 * depth); marginStart = dp(10 * depth); marginEnd = dp(10 * depth)
+                })
+        }
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg(22f)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            addView(TextView(context).apply { text = top.title; textSize = 15.5f; setTextColor(T.text); setTypeface(HgFonts(context).bodyMedium)
+                maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
+            if (top.text.isNotBlank()) addView(TextView(context).apply { text = top.text; textSize = 12.5f; setTextColor(T.sub)
+                maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0) })
+            val acts = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, 0) }
+            acts.addView(pill(getString(R.string.brief_act_keep), T.disp, T.on) { flick(this, true) { act(top, BriefVerbs.ACCEPT, null) } })
+            acts.addView(pill(getString(R.string.brief_act_not_task), android.graphics.Color.TRANSPARENT, T.disp) {
+                flick(this, false) { act(top, BriefVerbs.NOT_TASK, null) } })
+            acts.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            acts.addView(TextView(context).apply { text = getString(R.string.brief_deck_pos, group.size); textSize = 12f; setTextColor(T.sub) })
+            addView(acts)
+            setOnClickListener { openItem(top) }
+        }
+        stack.addView(card, FrameLayout.LayoutParams(-1, -2))
+        addView(stack)
+    }
+
+    /** The top card leaves: right for Keep, left for Not a task. */
+    private fun flick(card: View, keep: Boolean, then: () -> Unit) {
+        if (card.motionOff()) { then(); return }
+        card.animate().translationX((if (keep) 1 else -1) * card.width * 1.2f).rotation(if (keep) 9f else -9f).alpha(0f)
+            .setDuration(420).withEndAction(then).start()
     }
 
     private fun thingOf(l: BriefRender.Line) =
@@ -251,32 +514,7 @@ class BriefActivity : AppCompatActivity() {
         this.text = text
         textSize = 17f
         setPadding(dp(2), dp(26), dp(2), dp(10))
-        setTextColor(
-            if (hot) getColor(R.color.band_overdue)
-            else com.google.android.material.color.MaterialColors.getColor(parent, android.R.attr.textColorPrimary)
-        )
-    }
-
-    /**
-     * Daylight on this screen too, in light mode: the same time-of-day wash
-     * as the widget behind the cards. Not at night or in dark mode, where
-     * the dark theme already is the evening.
-     */
-    private fun applyDaylight(now: Long, offset: Long) {
-        val picked = WidgetLook.theme(
-            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(WidgetLook.THEME_KEY, null)
-        )
-        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val t = WidgetLook.at(picked, now, offset)
-        if (picked.key != WidgetLook.DAYLIGHT.key || night || t.dark) {
-            binding.root.background = null
-            return
-        }
-        binding.root.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            listOfNotNull(t.panelTop, t.panelMid, t.panelBottom).toIntArray()
-        )
+        setTextColor(if (hot) T.hot else T.text)
     }
 
     private fun originHeader(
@@ -292,7 +530,7 @@ class BriefActivity : AppCompatActivity() {
             it.textSize = 17f
             it.letterSpacing = 0f
             it.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
-            it.setTextColor(com.google.android.material.color.MaterialColors.getColor(it, android.R.attr.textColorPrimary))
+            it.setTextColor(T.text)
         }
         // The sentence carries the count.
         findViewById<TextView>(R.id.bandCount).text = ""
@@ -339,7 +577,7 @@ class BriefActivity : AppCompatActivity() {
         review: Boolean = false
     ): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = getDrawable(R.drawable.bg_brief_card)
+        background = cardBg(26f)
         setPadding(dp(16), dp(4), dp(16), dp(4))
         lines.forEach { addView(row(it, attribute, parent, review)) }
     }
@@ -350,23 +588,29 @@ class BriefActivity : AppCompatActivity() {
             if (itemId != null && line.clientId in actors) {
                 if (review) {
                     findViewById<View>(R.id.rowReview).visibility = View.VISIBLE
-                    findViewById<View>(R.id.rowKeep).setOnClickListener { act(line, BriefVerbs.ACCEPT, null) }
-                    findViewById<View>(R.id.rowNotTask).setOnClickListener { act(line, BriefVerbs.NOT_TASK, null) }
+                    findViewById<View>(R.id.rowKeep).setOnClickListener { act(line, BriefVerbs.ACCEPT, null, this) }
+                    findViewById<View>(R.id.rowNotTask).setOnClickListener { act(line, BriefVerbs.NOT_TASK, null, this) }
                 } else {
                     findViewById<ImageButton>(R.id.rowPrimary).also {
                         it.visibility = View.VISIBLE
-                        it.setOnClickListener { act(line, BriefVerbs.DONE, null) }
+                        it.setOnClickListener { act(line, BriefVerbs.DONE, null, this) }
                     }
                 }
                 setOnLongClickListener { showVerbs(line); true }
             }
             findViewById<ImageView>(R.id.rowTile).setImageResource(BriefIcons.tile(line.kind))
             findViewById<ImageView>(R.id.rowIcon).setImageResource(BriefIcons.icon(line.kind))
-            findViewById<TextView>(R.id.rowTitle).text = line.title
+            findViewById<TextView>(R.id.rowTitle).also { it.text = line.title; it.setTextColor(T.text) }
             findViewById<TextView>(R.id.rowText).also {
                 it.text = line.text
+                it.setTextColor(T.sub)
                 it.visibility = if (line.text.isBlank()) View.GONE else View.VISIBLE
             }
+            findViewById<ImageButton>(R.id.rowPrimary).setColorFilter(T.accent)
+            findViewById<android.widget.Button>(R.id.rowKeep).also {
+                it.backgroundTintList = android.content.res.ColorStateList.valueOf(T.disp); it.setTextColor(T.on)
+            }
+            findViewById<android.widget.Button>(R.id.rowNotTask).setTextColor(T.disp)
             // Late by the same rule as the headline and the day line
             // (BriefStory.late): a bill due today is not late at 2 AM, and a
             // 9 AM meeting is late at 10 even though its day is today.
@@ -374,13 +618,12 @@ class BriefActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.rowMark).also {
                 it.text = line.mark
                 it.visibility = if (line.mark.isBlank()) View.GONE else View.VISIBLE
-                it.setTextColor(getColor(BriefIcons.labelColor(
-                    if (late) BriefPolicy.Band.OVERDUE
-                    else line.band.takeIf { b -> b != BriefPolicy.Band.OVERDUE })))
+                it.setTextColor(if (late) T.hot else T.accent)
             }
             // Attribution only when a second app is writing. With one writer
             // the client id on every line is noise the user already knows.
             findViewById<TextView>(R.id.rowFrom).also {
+                it.setTextColor(T.sub)
                 it.visibility = if (attribute) View.VISIBLE else View.GONE
                 if (attribute) it.text = getString(R.string.brief_from, originOf(line))
             }
@@ -392,12 +635,20 @@ class BriefActivity : AppCompatActivity() {
      * is hidden here at once and the app applies it on its next pass. Off
      * the main thread: it may be the first database open.
      */
-    private fun act(line: BriefRender.Line, verb: String, until: Long?) {
+    private fun act(line: BriefRender.Line, verb: String, until: Long?, from: View? = null) {
         val itemId = line.id ?: return
         val app = applicationContext
+        // Motion that explains (v0.31.0): the row dims and lifts away, then the
+        // list closes over the gap and the headline rewrites itself. Instant
+        // when animations are off.
+        if (from != null && !from.motionOff()) {
+            from.animate().alpha(0f).translationX(if (verb == BriefVerbs.NOT_TASK) -from.width * 0.3f else 0f)
+                .translationY(if (verb == BriefVerbs.NOT_TASK) 0f else -dp(6).toFloat()).setDuration(260).start()
+        }
         Thread {
             BriefLife.act(app, line.clientId, itemId, verb, until, "brief")
             runOnUiThread {
+                if (!binding.root.motionOff()) TransitionManager.beginDelayedTransition(binding.root as ViewGroup)
                 toast(when (verb) {
                     BriefVerbs.DONE -> getString(R.string.brief_done_toast, originOf(line))
                     BriefVerbs.SNOOZE -> getString(R.string.brief_snoozed_toast,

@@ -61,7 +61,7 @@ object BriefStory {
     private const val MIN = 60_000L
     private const val DAY = 24 * 60 * MIN
 
-    private fun day(t: Long, off: Long) = Math.floorDiv(t + off, DAY)
+    fun day(t: Long, off: Long) = Math.floorDiv(t + off, DAY)
     private fun minuteOfDay(t: Long, off: Long) = Math.floorMod(t + off, DAY) / MIN
 
     /** Has a time of day, not just a date (local midnight means "all day"). */

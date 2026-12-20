@@ -20,7 +20,9 @@ package com.adabala.medha.notify
  * someone else are not today's, so the line does not draw them.
  *
  * Pure Kotlin: tools/tests/DayLineTest.kt runs against this file with
- * BriefStory.kt; ui/DayLinePainter draws what this returns.
+ * BriefStory.kt. Since v0.31.0 nothing draws it: it stays as the agreement
+ * check between the headline and the groups (DayLineTest), while HgFace places
+ * the thermometer's marks.
  */
 object DayLine {
     const val DAY_MIN = 24 * 60

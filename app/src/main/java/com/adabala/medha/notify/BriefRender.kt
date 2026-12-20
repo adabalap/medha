@@ -52,8 +52,8 @@ object BriefRender {
     // and 4x2 hold only the next thing (as a pill with Done), and the 4x4
     // that pill plus five rows.
     const val ROWS_2X2 = 1
-    const val ROWS_4X2 = 1
-    const val ROWS_4X4 = 5   // v0.30.0: the day line took a row's height; the fold counts the rest
+    const val ROWS_4X2 = 3   // v0.31.0: the drawn widget lists three beside the almanac
+    const val ROWS_4X4 = 7   // v0.31.0: seven beside a full-height thermometer
 
     /**
      * The most rows the store can hold: every section full.
@@ -132,7 +132,9 @@ object BriefRender {
          */
         val postedAt: Long? = null,
         /** [BriefPolicy.Row.waitingOn]: who this waits on; the brief screen groups by it. */
-        val waitingOn: String? = null
+        val waitingOn: String? = null,
+        /** [BriefPolicy.Row.since]: when the thing began, if the app said ("since 25 Nov"). */
+        val since: Long? = null
     )
 
     /**
@@ -217,7 +219,8 @@ object BriefRender {
         link = row.link,
         id = row.id,
         postedAt = row.updatedAt,
-        waitingOn = row.waitingOn
+        waitingOn = row.waitingOn,
+        since = row.since
     )
 
     /**

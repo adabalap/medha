@@ -1,0 +1,85 @@
+/**
+ * Standalone JVM test for [com.adabala.medha.notify.HgFace]: tap targets sit
+ * on their drawn rows, rows come in a person's order, labels say when in
+ * plain words, and the thermometer reads the clock.
+ *
+ * Run with: tools/tests/run.sh
+ */
+import com.adabala.medha.notify.BriefStory.Thing
+import com.adabala.medha.notify.HgFace
+import com.adabala.medha.notify.HgFace.Size
+
+private var failures = 0
+private var total = 0
+private fun check(label: String, condition: Boolean, got: String = "") {
+    total++
+    if (!condition) { failures++; println("FAIL: $label" + if (got.isNotEmpty()) "\n      got: $got" else "") }
+}
+
+fun main() {
+    val ist = (5 * 60 + 30) * 60_000L
+    val min = 60_000L; val h = 60 * min
+    val day0 = 1797705000000L                       // Sun 20 Dec 2026, 00:00 IST
+    fun at(hh: Int, mm: Int = 0, d: Int = 0) = day0 + d * 24 * h + hh * h + mm * min
+
+    // ---- boxes
+    val r42 = HgFace.rows(Size.S4X2, 358f, 187f)
+    check("4x2 at the usual size shows three rows", r42.size == 3, r42.toString())
+    check("rows start at the right column and stack without gaps", r42.first().x == 176f && r42.zipWithNext().all { (a, b) -> b.y == a.y + a.h })
+    check("the last row and '+N more' fit inside the widget", r42.last().y + r42.last().h + HgFace.MORE_H <= 187f)
+    check("a Done target is 40dp, at the row's end, centred on it", HgFace.check(r42[0]).let { it.w == 40f && it.x + it.w == r42[0].x + r42[0].w && it.cy == r42[0].cy })
+    check("a short 4x2 shows fewer rows, never zero", HgFace.rows(Size.S4X2, 358f, 110f).size == 1)
+    check("4x4 shows up to seven", HgFace.rows(Size.S4X4, 358f, 386f).size == 7)
+    check("…and never more than its overlay has", HgFace.rows(Size.S4X4, 358f, 900f).size == 7)
+    val r22 = HgFace.rows(Size.S2X2, 172f, 187f)
+    check("2x2: one row at the bottom, right of the thermometer", r22.size == 1 && r22[0].x == 40f && r22[0].y + r22[0].h == 187f - 8f)
+
+    // ---- thermometer
+    check("5 AM is the bulb", HgFace.level(5 * 60) == 0f)
+    check("11 PM is the top", HgFace.level(23 * 60) == 1f)
+    check("2 PM is halfway", HgFace.level(14 * 60) == 0.5f)
+    check("before 5 AM stays in the bulb; after 11 PM stays at the top", HgFace.level(120) == 0f && HgFace.level(23 * 60 + 50) == 1f)
+    check("9:36 AM reads a quarter up", kotlin.math.abs(HgFace.level(HgFace.minuteOfDay(at(9, 36), ist)) - 0.2555f) < 0.001f)
+    val stand = Thing("Standup", at(11), "event"); val dent = Thing("Dentist", at(14, 50), "event")
+    val bill = Thing("Electricity bill", at(0, 0, -1), "bill"); val fastag = Thing("Recharge FASTag", at(0), "bill")
+    val marks = HgFace.marks(listOf(stand, dent, bill, fastag, Thing("Guess", at(15), "note", dueInferred = true)), at(12), ist)
+    check("marks are today's timed things only", marks.size == 2, marks.toString())
+    check("…the past one hollow, the coming one filled", marks.count { it.past } == 1 && marks.count { !it.past } == 1)
+    check("the mercury runs warm when a bill is late", HgFace.fever(listOf(bill), at(12), ist))
+    check("…and not for a meeting that is over", !HgFace.fever(listOf(stand), at(12), ist))
+
+    // ---- order
+    val vi = Thing("Check with Vi", null, "nudge")
+    val ravi = Thing("Rental form", at(16), "note", waitingOn = "Ravi")
+    val list = listOf(vi, dent, ravi, fastag, stand, bill)
+    val order = HgFace.order(list, at(12), ist).map { list[it].title }
+    check("order: late, today timed by time, today untimed, whenever, waiting, over",
+        order == listOf("Electricity bill", "Dentist", "Recharge FASTag", "Check with Vi", "Rental form", "Standup"), order.toString())
+
+    // ---- words
+    fun w(t: Thing, since: Long? = null, now: Long = at(9, 36)) = HgFace.whenOf(t, since, now, ist)
+    check("timed today: the clock", w(Thing("Standup", at(11), "event")).text == "11 AM")
+    check("all-day today: 'today'", w(fastag).text == "today")
+    check("late since yesterday, hot", w(bill).let { it.text == "late · yesterday" && it.hot })
+    check("late three days", w(Thing("Rent", at(0, 0, -3), "bill")).text == "late · 3d")
+    check("a timed task gone by today: late at its time", w(Thing("Send report", at(9), "note"), now = at(12)).text == "late · 9 AM")
+    check("a meeting gone by: earlier, not late", w(stand, now = at(12)).let { it.text == "earlier · 11 AM" && !it.hot })
+    check("tomorrow", w(Thing("Pay rent", at(0, 0, 1), "bill")).text == "tomorrow")
+    check("tomorrow at a time", w(Thing("Call", at(10, 0, 1), "event")).text == "tomorrow 10 AM")
+    check("this week: the weekday", w(Thing("Passport", at(0, 0, 3), "date")).text == "Wed")
+    check("later: day and month", w(Thing("Renewal", at(0, 0, 12), "date")).text == "1 Jan")
+    check("undated, open since a day: 'since 25 Nov'", w(vi, since = at(0, 0, -25)).text == "since 25 Nov")
+    check("undated, no start: 'any time'", w(vi).text == "any time")
+    check("waiting on someone says who", w(ravi).text == "waiting on Ravi")
+
+    // ---- the big number
+    check("two things today", HgFace.count(listOf(fastag, Thing("Use new DL", at(0), "note"), vi), at(9, 36), ist) == (2 to "today"))
+    check("nothing today: what is open", HgFace.count(listOf(vi, vi), at(9, 36), ist) == (2 to "open"))
+    check("nothing at all: clear", HgFace.count(emptyList(), at(9, 36), ist) == (0 to "clear"))
+    check("a meeting that is over does not count for today", HgFace.count(listOf(stand), at(12), ist) == (0 to "clear"))
+
+    check("day and month across a year end", HgFace.dayMonth(at(0, 0, 12), ist) == "1 Jan" && HgFace.dayMonth(at(0), ist) == "20 Dec")
+
+    println("HgFaceTest: ${total - failures}/$total passed")
+    if (failures > 0) System.exit(1)
+}

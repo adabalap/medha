@@ -14,7 +14,8 @@ import android.widget.RemoteViews
 import androidx.preference.PreferenceManager
 import com.adabala.medha.BriefActivity
 import com.adabala.medha.R
-import com.adabala.medha.ui.DayLinePainter
+import com.adabala.medha.ui.HgWidgetData
+import com.adabala.medha.ui.HgWidgetPainter
 
 /**
  * Medha's brief, on the home screen, in three sizes.
@@ -56,35 +57,27 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
     /** The layout this size draws into. */
     protected abstract val layout: Int
 
+    /** Which HgFace geometry this size uses. */
+    protected abstract val size: HgFace.Size
+
     /**
-     * Slots in [layout]: the next-thing pill first (widgetRow1), then rows.
-     * Must equal the matching `BriefRender.ROWS_*` (check_widget_wiring.py).
+     * Tap slots in [layout], top to bottom. Must equal the matching
+     * `BriefRender.ROWS_*` and the layout's widgetRow count
+     * (check_widget_wiring.py).
      */
     protected abstract val slots: List<Slot>
 
-    /** The 4x4's footer; the smaller sizes have no room for one. */
-    protected open val foldId: Int? = null
+    /** When the launcher has not said how big the widget is (dp). */
+    protected abstract val defaultDp: Pair<Float, Float>
 
-    /** "+3" on the pill, for sizes with no footer. */
-    protected open val moreId: Int? = null
-
-    /** The day line's hour labels; only the 4x4 has the height. */
-    protected open val dayLabels: Boolean = false
-
-    /** The width to draw the day line for when the launcher has not said (dp). */
-    protected open val defaultWidthDp: Int = 360
-
-    /** The pill (bg, no text) or a row (no bg). */
-    protected class Slot(
-        val row: Int,
-        val title: Int,
-        val mark: Int,
-        val done: Int,
-        val bg: Int? = null
-    )
+    /** A row's tap target and its Done target. */
+    class Slot(val row: Int, val done: Int)
 
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) =
         draw(context, mgr, ids)
+
+    override fun onAppWidgetOptionsChanged(context: Context, mgr: AppWidgetManager, id: Int, options: android.os.Bundle) =
+        draw(context, mgr, intArrayOf(id))
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == BriefWidgets.ACTION_TICK) {
@@ -92,41 +85,6 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             return
         }
         super.onReceive(context, intent)
-    }
-
-    /** Generated per palette by tools/gen_widget_layouts.py. */
-    private fun panelOf(t: WidgetLook.Theme): Int = when (t.key) {
-        "daylight_morning" -> R.drawable.wp_panel_daylight_morning
-        "daylight_evening" -> R.drawable.wp_panel_daylight_evening
-        "daylight_night" -> R.drawable.wp_panel_daylight_night
-        "wallpaper" -> R.drawable.wp_panel_wallpaper
-        "midnight" -> R.drawable.wp_panel_midnight
-        "bubblegum" -> R.drawable.wp_panel_bubblegum
-        "matcha" -> R.drawable.wp_panel_matcha
-        "sunset" -> R.drawable.wp_panel_sunset
-        "chrome" -> R.drawable.wp_panel_chrome
-        else -> R.drawable.wp_panel_daylight_afternoon
-    }
-
-    /**
-     * The picked palette, as it should look now: Daylight becomes its phase;
-     * Wallpaper on Android 12+ takes the system's wallpaper colours (global,
-     * so Medha resolving them gives the launcher the same values).
-     */
-    private fun themeOf(context: Context, now: Long, offset: Long): WidgetLook.Theme {
-        val picked = WidgetLook.theme(
-            PreferenceManager.getDefaultSharedPreferences(context).getString(WidgetLook.THEME_KEY, null)
-        )
-        val t = WidgetLook.at(picked, now, offset)
-        if (t.key != WidgetLook.WALLPAPER.key || Build.VERSION.SDK_INT < 31) return t
-        return runCatching {
-            fun c(id: Int) = context.getColor(id)
-            t.copy(
-                text = c(android.R.color.system_neutral1_900),
-                sub = c(android.R.color.system_neutral2_700),
-                accent = c(android.R.color.system_accent1_600)
-            )
-        }.getOrDefault(t)
     }
 
     private fun draw(context: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -153,150 +111,94 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         val offset = BriefPolicy.deviceOffset(now)
 
         // The widget carries the AGENDA: what a person committed to, or has a
-        // declared time. The OPEN lane is counted, never drawn: for an app
-        // that collects verbs it is "to review", for others it is "open".
+        // declared time. The OPEN lane is counted in the brief, not drawn here.
         val agenda = BriefTriage.only(sections, BriefTriage.Lane.AGENDA)
-        val open = BriefTriage.only(sections, BriefTriage.Lane.OPEN)
         val actors = BriefLife.beats(context).map { it.clientId }.toSet()
-        val review = open.filter { it.clientId in actors }.sumOf { it.items.size }
-        val openOther = open.filter { it.clientId !in actors }.sumOf { it.items.size }
 
-        val live = BriefLife.liveness(context, now)
-        val stale = live as? BriefLiveness.State.Stale
-        val things = agenda.flatMap { s ->
-            s.items.map { BriefStory.Thing(it.title, it.dueAt, it.kind, it.waitingOn, it.dueInferred) }
-        }
-        val story = BriefStory.story(
-            things, now, offset,
-            staleApp = stale?.let { nameOf(context, it.clientId) }, staleSince = stale?.since,
-            heard = live !is BriefLiveness.State.Unknown || things.isNotEmpty(),
-            review = review
+        // Every line, in the list's order (HgFace.order: late, today, week, later,
+        // whenever, waiting, meetings already over).
+        val face = BriefRender.face(agenda, now, offset, BriefPolicy.MAX_SECTIONS * BriefPolicy.MAX_ITEMS_PER_SECTION)
+        val lines = face.lines
+        val things = lines.map { BriefStory.Thing(it.title, it.dueAt, it.kind, it.waitingOn, it.dueInferred) }
+        val ordered = HgFace.order(things, now, offset).map { lines[it] to things[it] }
+
+        val theme = MoodTheme.now(context, now, offset)
+        val dayStart = Math.floorDiv(now + offset, 86_400_000L) * 86_400_000L - offset
+        val alm = Almanac.day(dayStart, offset)
+        val (lit, waxing) = Almanac.moon(now)
+        val (count, countLabel) = HgFace.count(things, now, offset)
+        val kolamTotal = things.count { BriefStory.groupOf(it, now, offset).let { g -> g == BriefStory.Group.NOW || g == BriefStory.Group.TODAY } } +
+            BriefLife.doneToday(context, now)
+        val base = HgWidgetData(
+            weekdayTe = Almanac.WEEKDAYS[Math.floorMod(Math.floorDiv(now + offset, 86_400_000L) + 4, 7L).toInt()],
+            festivalTe = alm.festival?.te,
+            tithiTe = alm.tithiTe,
+            sunLine = "↑ ${BriefStory.clock(alm.sunrise, offset)}   ↓ ${BriefStory.clock(alm.sunset, offset)}",
+            count = count, countLabel = countLabel,
+            rows = emptyList(), more = 0,
+            level = HgFace.level(HgFace.minuteOfDay(now, offset)),
+            marks = HgFace.marks(things, now, offset),
+            fever = HgFace.fever(things, now, offset),
+            moonLit = lit, moonWaxing = waxing,
+            kolamTotal = kolamTotal, kolamDone = BriefLife.doneToday(context, now)
         )
-        val (headline, sub) = BriefWording.shown(context, story)
-        val theme = themeOf(context, now, offset)
-
-        // The pill is the next thing that is yours to do; rows continue the list.
-        val face = BriefRender.face(agenda, now, offset, slots.size + 4)
-        val pill = face.lines.firstOrNull { it.waitingOn == null }
-        val rest = face.lines.filter { it !== pill }
-
-        // The day line: the same rule as the headline (DayLine uses
-        // BriefStory.groupOf), drawn once per widget width.
-        val dayLayout = DayLine.layout(things, now, offset)
-        val dayWords = DayLine.describe(dayLayout, BriefStory.clock(now, offset))
-        val density = context.resources.displayMetrics.density
-        val painter = DayLinePainter(theme.text, theme.sub, theme.accent, theme.hot, density,
-            DayLinePainter.font(context), dayLabels)
-
+        val painter = HgWidgetPainter(context)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
 
         for (id in ids) {
+            val opts = mgr.getAppWidgetOptions(id)
+            // Portrait: the width is the minimum, the height the maximum.
+            val wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 }?.toFloat() ?: defaultDp.first
+            val hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 }?.toFloat() ?: defaultDp.second
+            val fit = HgFace.rowsThatFit(size, hDp).coerceAtMost(slots.size)
+            val shown = ordered.take(fit)
+            val data = base.copy(
+                rows = shown.map { (line, thing) ->
+                    val w = HgFace.whenOf(thing, line.since, now, offset)
+                    HgWidgetData.Row(w.text, w.hot, line.title, line.id != null && line.clientId in actors)
+                },
+                more = (ordered.size - shown.size).coerceAtLeast(0)
+            )
             val v = RemoteViews(context.packageName, layout)
+            runCatching { v.setImageViewBitmap(R.id.widgetCanvas, painter.draw(size, wDp, hDp, theme, data)) }
+            v.setContentDescription(R.id.widgetCanvas, spoken(context, data))
             // The background opens the full brief.
             v.setOnClickPendingIntent(R.id.widgetRoot, briefIntent(context, WidgetCodes.root(id), flags))
-            v.setInt(R.id.widgetRoot, "setBackgroundResource", panelOf(theme))
-            v.setTextColor(R.id.widgetBrand, theme.accent)
-            v.setTextColor(R.id.widgetDate, theme.sub)
-            v.setTextViewText(R.id.widgetHeadline, headline)
-            v.setTextColor(R.id.widgetHeadline, if (story.hot) theme.hot else theme.text)
-            v.setTextViewText(R.id.widgetSub, sub)
-            v.setTextColor(R.id.widgetSub, theme.sub)
-
-            // ---- the day line, sized to this widget (padding 30dp)
-            runCatching {
-                val wDp = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-                    .takeIf { it > 0 } ?: defaultWidthDp
-                v.setImageViewBitmap(R.id.widgetDay, painter.bitmap(
-                    ((wDp - 30) * density).toInt(), (DayLinePainter.heightDp(dayLabels) * density).toInt(), dayLayout))
-                v.setContentDescription(R.id.widgetDay, dayWords)
-            }
-
-            // ---- the pill: the next thing, with Done
-            val p = slots[0]
-            if (pill == null) {
-                v.setViewVisibility(p.row, View.GONE)
-            } else {
-                v.setViewVisibility(p.row, View.VISIBLE)
-                p.bg?.let {
-                    v.setInt(it, "setColorFilter", theme.card)
-                    v.setInt(it, "setImageAlpha", theme.cardAlpha)
-                }
-                bindLine(context, v, p, id, 0, pill, now, offset, actors, theme, flags)
-            }
-            moreId?.let { m ->
-                val more = (face.total - (if (pill != null) 1 else 0)).coerceAtLeast(0)
-                v.setTextViewText(m, if (more > 0) "+$more" else "")
-                v.setTextColor(m, theme.sub)
-            }
-
-            // ---- rows (4x4)
-            slots.drop(1).forEachIndexed { i, slot ->
-                val line = rest.getOrNull(i)
+            slots.forEachIndexed { i, slot ->
+                val line = shown.getOrNull(i)?.first
                 if (line == null) {
                     v.setViewVisibility(slot.row, View.GONE)
                     return@forEachIndexed
                 }
                 v.setViewVisibility(slot.row, View.VISIBLE)
-                bindLine(context, v, slot, id, i + 1, line, now, offset, actors, theme, flags)
-            }
-
-            // ---- footer: what is not on screen
-            foldId?.let { fold ->
-                val shown = (if (pill != null) 1 else 0) + minOf(rest.size, slots.size - 1)
-                val parts = listOfNotNull(
-                    (face.total - shown).takeIf { it > 0 }?.let { context.getString(R.string.widget_fold_more, it) },
-                    review.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.widget_fold_review, it, it) },
-                    openOther.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.widget_fold_open, it, it) }
-                )
-                v.setTextColor(fold, theme.sub)
-                if (parts.isEmpty()) v.setViewVisibility(fold, View.GONE)
-                else {
-                    v.setViewVisibility(fold, View.VISIBLE)
-                    v.setTextViewText(fold, parts.joinToString(" · "))
-                }
+                v.setContentDescription(slot.row, "${data.rows[i].whenText}: ${line.title}")
+                bindTap(context, v, slot.row, id, i, line, flags)
+                bindDone(context, v, slot.done, id, i, line, actors, flags)
             }
             mgr.updateAppWidget(id, v)
         }
 
-        // Redraw when the words would change: each minute while the
-        // headline counts minutes, and at Daylight's next phase.
-        val minute = if (story.kind == BriefStory.Kind.NEXT_SOON) (now / 60_000L + 1) * 60_000L + 1_000L else null
-        val phase = if (WidgetLook.theme(
-                PreferenceManager.getDefaultSharedPreferences(context).getString(WidgetLook.THEME_KEY, null)
-            ).key == WidgetLook.DAYLIGHT.key) WidgetLook.nextPhaseAt(now, offset) + 1_000L else null
-        val soon = things.mapNotNull { it.dueAt }.filter { it - BriefStory.SOON_MS > now }.minOrNull()
-            ?.let { it - BriefStory.SOON_MS }
-        // The bead walks along the day line: move it every half hour. The
-        // alarm is RTC, not a wakeup, so a sleeping phone is never woken for it.
-        val bead = (now / BEAD_STEP_MS + 1) * BEAD_STEP_MS + 1_000L
-        BriefWidgets.scheduleNextChange(context, sections, now, offset, listOfNotNull(minute, phase, soon, bead).minOrNull())
+        // Redraw when the picture would change: the mercury every half hour,
+        // the phase of the mood, and when a timed thing comes or goes. All
+        // RTC alarms, never wakeups: a sleeping phone is never woken for them.
+        val step = (now / MERCURY_STEP_MS + 1) * MERCURY_STEP_MS + 1_000L
+        val phase = WidgetLook.nextPhaseAt(now, offset) + 1_000L
+        val next = things.mapNotNull { it.dueAt }.filter { it > now }.minOrNull()?.plus(1_000L)
+        val midnight = dayStart + 86_400_000L + 1_000L
+        BriefWidgets.scheduleNextChange(context, sections, now, offset, listOfNotNull(step, phase, next, midnight).minOrNull())
     }
+
+    /** What a screen reader says for the picture. */
+    private fun spoken(context: Context, d: HgWidgetData): String = buildList {
+        add(d.weekdayTe)
+        d.festivalTe?.let { add(it) }
+        add("${d.count} ${d.countLabel}")
+        if (d.fever) add("something is late")
+    }.joinToString(". ") + "."
 
     private companion object {
-        const val BEAD_STEP_MS = 30 * 60_000L
-    }
-
-    /** Title, time and Done for one line, in the palette. */
-    private fun bindLine(
-        context: Context, v: RemoteViews, slot: Slot, id: Int, index: Int, line: BriefRender.Line,
-        now: Long, offset: Long, actors: Set<String>, t: WidgetLook.Theme, flags: Int
-    ) {
-        val thing = BriefStory.Thing(line.title, line.dueAt, line.kind, line.waitingOn, line.dueInferred)
-        val late = BriefStory.late(thing, now, offset)
-        val mark = when {
-            late -> context.getString(R.string.widget_mark_late)
-            line.waitingOn != null -> context.getString(R.string.widget_mark_waiting)
-            BriefStory.timed(thing, offset) && BriefPolicy.clockAt(line.dueAt, now, offset) != null ->
-                BriefStory.clock(line.dueAt!!, offset)
-            else -> line.mark
-        }
-        v.setTextViewText(slot.title, line.title)
-        v.setTextColor(slot.title, t.text)
-        v.setTextViewText(slot.mark, mark)
-        v.setTextColor(slot.mark, if (late) t.hot else if (slot.bg != null) t.accent else t.sub)
-        bindTap(context, v, slot.row, id, index, line, flags)
-        bindDone(context, v, slot.done, id, index, line, actors, t, flags)
+        const val MERCURY_STEP_MS = 30 * 60_000L
     }
 
     /** A row's tap: the item's own link when it has one, else the full brief. */
@@ -320,7 +222,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
      */
     private fun bindDone(
         context: Context, v: RemoteViews, view: Int, id: Int, slot: Int,
-        line: BriefRender.Line, actors: Set<String>, t: WidgetLook.Theme, flags: Int
+        line: BriefRender.Line, actors: Set<String>, flags: Int
     ) {
         val itemId = line.id
         if (itemId == null || line.clientId !in actors) {
@@ -328,7 +230,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             return
         }
         v.setViewVisibility(view, View.VISIBLE)
-        v.setInt(view, "setColorFilter", t.accent)
+        v.setContentDescription(view, context.getString(R.string.brief_act_done) + ": " + line.title)
         v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(
             context, WidgetCodes.of(id, slot),
             Intent(context, BriefActionReceiver::class.java)
@@ -342,11 +244,6 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         ))
     }
 
-    private fun nameOf(context: Context, clientId: String): String = runCatching {
-        com.adabala.medha.auth.ClientRegistry.get(context).unordered()
-            .firstOrNull { it.id == clientId }?.name?.trim()?.ifBlank { null }
-    }.getOrNull() ?: clientId
-
     /** Opens the full brief. */
     private fun briefIntent(context: Context, code: Int, flags: Int): PendingIntent =
         PendingIntent.getActivity(
@@ -358,7 +255,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
 }
 
 /**
- * 4x2 — the default size: the headline, the sentence, and the next thing.
+ * 4x2 — the default size: the almanac column and three rows.
  *
  * Keeps the class name it had before the three-size split so that widgets
  * already placed on someone's home screen survive the upgrade and simply
@@ -366,32 +263,38 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
  */
 class MedhaWidgetProvider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x2
-    override val moreId: Int? = R.id.widgetMore
+    override val size = HgFace.Size.S4X2
+    override val defaultDp = 358f to 187f
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetMark1, R.id.widgetDone1, bg = R.id.widgetRowBg1)
+        Slot(R.id.widgetRow1, R.id.widgetDone1),
+        Slot(R.id.widgetRow2, R.id.widgetDone2),
+        Slot(R.id.widgetRow3, R.id.widgetDone3)
     )
 }
 
-/** 2x2 — the headline and the next thing. */
+/** 2x2 — the thermometer, the day, the count and the next thing. */
 class MedhaWidget2x2Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_2x2
-    override val defaultWidthDp = 180
+    override val size = HgFace.Size.S2X2
+    override val defaultDp = 172f to 187f
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetMark1, R.id.widgetDone1, bg = R.id.widgetRowBg1)
+        Slot(R.id.widgetRow1, R.id.widgetDone1)
     )
 }
 
-/** 4x4 — the headline, the next thing, and what follows. */
+/** 4x4 — a full-height thermometer, the moon and sun, and seven rows. */
 class MedhaWidget4x4Provider : BriefWidgetProvider() {
     override val layout = R.layout.widget_brief_4x4
-    override val foldId: Int? = R.id.widgetFold
-    override val dayLabels = true
+    override val size = HgFace.Size.S4X4
+    override val defaultDp = 358f to 386f
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetTitle1, R.id.widgetMark1, R.id.widgetDone1, bg = R.id.widgetRowBg1),
-        Slot(R.id.widgetRow2, R.id.widgetTitle2, R.id.widgetMark2, R.id.widgetDone2),
-        Slot(R.id.widgetRow3, R.id.widgetTitle3, R.id.widgetMark3, R.id.widgetDone3),
-        Slot(R.id.widgetRow4, R.id.widgetTitle4, R.id.widgetMark4, R.id.widgetDone4),
-        Slot(R.id.widgetRow5, R.id.widgetTitle5, R.id.widgetMark5, R.id.widgetDone5)
+        Slot(R.id.widgetRow1, R.id.widgetDone1),
+        Slot(R.id.widgetRow2, R.id.widgetDone2),
+        Slot(R.id.widgetRow3, R.id.widgetDone3),
+        Slot(R.id.widgetRow4, R.id.widgetDone4),
+        Slot(R.id.widgetRow5, R.id.widgetDone5),
+        Slot(R.id.widgetRow6, R.id.widgetDone6),
+        Slot(R.id.widgetRow7, R.id.widgetDone7)
     )
 }
 
