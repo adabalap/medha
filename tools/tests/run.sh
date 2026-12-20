@@ -55,6 +55,11 @@ kotlinc "$SRC/sched/SchedulerConfig.kt" SchedulerConfigTest.kt \
 java -jar "$WORK/sched.jar"
 
 echo
+echo "== AlmanacTest =="
+kotlinc "$SRC/notify/Almanac.kt" AlmanacTest.kt \
+  -include-runtime -d "$WORK/almanac.jar"
+java -jar "$WORK/almanac.jar"
+
 echo "== DayLineTest =="
 kotlinc "$SRC/notify/BriefStory.kt" "$SRC/notify/DayLine.kt" DayLineTest.kt \
   -include-runtime -d "$WORK/dayline.jar"

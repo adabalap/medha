@@ -39,6 +39,7 @@ app/src/main/java/com/adabala/medha/net/RateLimiter.kt
 app/src/main/java/com/adabala/medha/net/WebOrigin.kt
 app/src/main/java/com/adabala/medha/notify/AlertPlan.kt
 app/src/main/java/com/adabala/medha/notify/AlertReceiver.kt
+app/src/main/java/com/adabala/medha/notify/Almanac.kt
 app/src/main/java/com/adabala/medha/notify/BriefActionReceiver.kt
 app/src/main/java/com/adabala/medha/notify/BriefClock.kt
 app/src/main/java/com/adabala/medha/notify/BriefDismiss.kt
@@ -246,6 +247,7 @@ tools/manifest.txt
 tools/removed.txt
 tools/rename_package.py
 tools/tests/AccessContractTest.kt
+tools/tests/AlmanacTest.kt
 tools/tests/BriefClockTest.kt
 tools/tests/BriefDismissTest.kt
 tools/tests/BriefIntakeTest.kt
