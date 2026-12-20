@@ -69,6 +69,12 @@ fun main() {
         "2027-09-04" to Festival.VINAYAKA_CHAVITHI,
         "2026-10-20" to Festival.VIJAYADASHAMI, "2027-10-09" to Festival.VIJAYADASHAMI,
         "2026-11-08" to Festival.DEEPAVALI, "2027-10-29" to Festival.DEEPAVALI)
+    // Beyond the scan: nothing in the engine is a list, so a later year must come out right too.
+    val later = mapOf("2028-09-27" to Festival.VIJAYADASHAMI, "2028-10-17" to Festival.DEEPAVALI)
+    for ((d, fest) in later) {
+        val got = Almanac.day(start(d), ist).festival
+        check("$d is ${fest.en} (Drik Panchang)", got == fest, got.toString())
+    }
     for ((d, fest) in published) {
         val got = Almanac.day(start(d), ist).festival
         check("$d is ${fest.en}", got == fest, got.toString())
