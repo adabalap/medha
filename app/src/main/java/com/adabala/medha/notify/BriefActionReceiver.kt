@@ -12,15 +12,7 @@ import android.content.Intent
 class BriefActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        when (intent.action) {
-            ACTION_COMMIT -> { background { commitDue(app) }; return }
-            ACTION_UNDO -> {
-                val c = intent.getStringExtra(EXTRA_CLIENT) ?: return
-                val i = intent.getStringExtra(EXTRA_ITEM) ?: return
-                background { edit(app) { BriefUndo.undo(it, c, i) }; BriefWidgets.refresh(app) }
-                return
-            }
-        }
+        if (intent.action == ACTION_COMMIT) { background { commitDue(app) }; return }
         val client = intent.getStringExtra(EXTRA_CLIENT) ?: return
         val item = intent.getStringExtra(EXTRA_ITEM) ?: return
         val verb = intent.getStringExtra(EXTRA_VERB) ?: return
@@ -30,15 +22,6 @@ class BriefActionReceiver : BroadcastReceiver() {
             val due = intent.getLongExtra(EXTRA_DUE, -1L).takeIf { it > 0 }
             BriefVerbs.quickSnooze(due, now)
         } else null
-        // A widget tick is held for Undo (BriefUndo); everything else acts now.
-        if (origin == "widget" && verb == BriefVerbs.DONE) {
-            background {
-                edit(app) { BriefUndo.hold(it, client, item, System.currentTimeMillis()) }
-                scheduleCommit(app)
-                BriefWidgets.refresh(app)
-            }
-            return
-        }
         background { BriefLife.act(app, client, item, verb, until, origin) }
     }
 
@@ -49,7 +32,6 @@ class BriefActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION = "com.adabala.medha.BRIEF_ACT"
-        const val ACTION_UNDO = "com.adabala.medha.BRIEF_UNDO"
         const val ACTION_COMMIT = "com.adabala.medha.BRIEF_COMMIT"
         private const val UNDO_PREFS = "medha_brief_undo"
         private const val UNDO_KEY = "held"
@@ -65,11 +47,29 @@ class BriefActionReceiver : BroadcastReceiver() {
             p.edit().putString(UNDO_KEY, change(p.getString(UNDO_KEY, null))).commit()
         }
 
+        /**
+         * Done from the brief screen (a swipe, the long-press menu): held for
+         * [BriefUndo.HOLD_MS] so the Snackbar's Undo can take it back, then
+         * sent by the commit alarm.
+         */
+        fun hold(context: Context, client: String, item: String) {
+            edit(context) { BriefUndo.hold(it, client, item, System.currentTimeMillis()) }
+            scheduleCommit(context)
+            BriefWidgets.refresh(context)
+        }
+
+        /** Undo: the tick is dropped before it was ever sent. */
+        fun undo(context: Context, client: String, item: String) {
+            edit(context) { BriefUndo.undo(it, client, item) }
+            scheduleCommit(context)
+            BriefWidgets.refresh(context)
+        }
+
         /** Record every tick whose hold is over (BriefLife.act sends it and redraws). */
         fun commitDue(context: Context) {
             var due: List<BriefUndo.Held> = emptyList()
             edit(context) { raw -> BriefUndo.due(raw, System.currentTimeMillis()).also { due = it.first }.second }
-            due.forEach { BriefLife.act(context, it.client, it.item, BriefVerbs.DONE, null, "widget") }
+            due.forEach { BriefLife.act(context, it.client, it.item, BriefVerbs.DONE, null, "brief") }
             scheduleCommit(context)
             if (due.isEmpty()) BriefWidgets.refresh(context)
         }

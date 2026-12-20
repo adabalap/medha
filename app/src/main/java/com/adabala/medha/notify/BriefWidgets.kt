@@ -71,7 +71,7 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
     protected abstract val defaultDp: Pair<Float, Float>
 
     /** A row's tap target and its Done target. */
-    class Slot(val row: Int, val done: Int)
+    class Slot(val row: Int)
 
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) =
         draw(context, mgr, ids)
@@ -113,7 +113,6 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
         // The widget carries the AGENDA: what a person committed to, or has a
         // declared time. The OPEN lane is counted in the brief, not drawn here.
         val agenda = BriefTriage.only(sections, BriefTriage.Lane.AGENDA)
-        val actors = BriefLife.beats(context).map { it.clientId }.toSet()
 
         // Every line, in the list's order (HgFace.order: late, today, week, later,
         // whenever, waiting, meetings already over).
@@ -165,9 +164,8 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
             val data = base.copy(
                 rows = shown.map { (line, thing) ->
                     val w = HgFace.whenOf(thing, line.since, now, offset)
-                    val doable = line.id != null && line.clientId in actors
-                    HgWidgetData.Row(w.text, w.hot, line.title, doable,
-                        glyph = HgFace.glyph(line.kind, line.waitingOn, doable),
+                    HgWidgetData.Row(w.text, w.hot, line.title,
+                        bead = HgFace.bead(line.kind, line.waitingOn, w.hot),
                         held = line.id != null && BriefUndo.isHeld(held, line.clientId, line.id, now))
                 },
                 more = (ordered.size - shown.size).coerceAtLeast(0)
@@ -185,18 +183,9 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
                 }
                 v.setViewVisibility(slot.row, View.VISIBLE)
                 v.setContentDescription(slot.row, "${data.rows[i].whenText}: ${line.title}")
+                // The whole row opens the item. Nothing is ticked off from the
+                // home screen (v0.33.0): that happens in the brief, with Undo.
                 bindTap(context, v, slot.row, id, i, line, flags)
-                val row = data.rows[i]
-                when {
-                    row.held -> bindUndo(context, v, slot.done, id, i, line, flags)
-                    HgFace.completes(row.glyph, row.doable) -> bindDone(context, v, slot.done, id, i, line, actors, flags)
-                    else -> {
-                        // The mark says what it is; tapping it opens the item, like the row.
-                        v.setViewVisibility(slot.done, View.VISIBLE)
-                        v.setContentDescription(slot.done, line.title)
-                        bindTap(context, v, slot.done, id, i, line, flags)
-                    }
-                }
             }
             mgr.updateAppWidget(id, v)
         }
@@ -247,46 +236,6 @@ abstract class BriefWidgetProvider : AppWidgetProvider() {
      * ignores extras when matching PendingIntents, so without the URI two
      * rows' Done would collapse into one.
      */
-    private fun bindDone(
-        context: Context, v: RemoteViews, view: Int, id: Int, slot: Int,
-        line: BriefRender.Line, actors: Set<String>, flags: Int
-    ) {
-        val itemId = line.id
-        if (itemId == null || line.clientId !in actors) {
-            v.setViewVisibility(view, View.GONE)
-            return
-        }
-        v.setViewVisibility(view, View.VISIBLE)
-        v.setContentDescription(view, context.getString(R.string.brief_act_done) + ": " + line.title)
-        v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(
-            context, WidgetCodes.of(id, slot),
-            Intent(context, BriefActionReceiver::class.java)
-                .setAction(BriefActionReceiver.ACTION)
-                .setData(Uri.parse("medha-brief://act/" + Uri.encode(line.clientId) + "/" + Uri.encode(itemId)))
-                .putExtra(BriefActionReceiver.EXTRA_CLIENT, line.clientId)
-                .putExtra(BriefActionReceiver.EXTRA_ITEM, itemId)
-                .putExtra(BriefActionReceiver.EXTRA_VERB, BriefVerbs.DONE)
-                .putExtra(BriefActionReceiver.EXTRA_ORIGIN, "widget"),
-            flags
-        ))
-    }
-
-    /** Undo, in place of the mark, while a tick is held (BriefUndo). */
-    private fun bindUndo(context: Context, v: RemoteViews, view: Int, id: Int, slot: Int, line: BriefRender.Line, flags: Int) {
-        val itemId = line.id ?: return
-        v.setViewVisibility(view, View.VISIBLE)
-        v.setContentDescription(view, context.getString(R.string.brief_act_undo) + ": " + line.title)
-        v.setOnClickPendingIntent(view, PendingIntent.getBroadcast(
-            context, WidgetCodes.of(id, slot),
-            Intent(context, BriefActionReceiver::class.java)
-                .setAction(BriefActionReceiver.ACTION_UNDO)
-                .setData(Uri.parse("medha-brief://undo/" + Uri.encode(line.clientId) + "/" + Uri.encode(itemId)))
-                .putExtra(BriefActionReceiver.EXTRA_CLIENT, line.clientId)
-                .putExtra(BriefActionReceiver.EXTRA_ITEM, itemId),
-            flags
-        ))
-    }
-
     /** Opens the full brief. */
     private fun briefIntent(context: Context, code: Int, flags: Int): PendingIntent =
         PendingIntent.getActivity(
@@ -309,9 +258,9 @@ class MedhaWidgetProvider : BriefWidgetProvider() {
     override val size = HgFace.Size.S4X2
     override val defaultDp = 358f to 187f
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetDone1),
-        Slot(R.id.widgetRow2, R.id.widgetDone2),
-        Slot(R.id.widgetRow3, R.id.widgetDone3)
+        Slot(R.id.widgetRow1),
+        Slot(R.id.widgetRow2),
+        Slot(R.id.widgetRow3)
     )
 }
 
@@ -321,7 +270,7 @@ class MedhaWidget2x2Provider : BriefWidgetProvider() {
     override val size = HgFace.Size.S2X2
     override val defaultDp = 172f to 187f
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetDone1)
+        Slot(R.id.widgetRow1)
     )
 }
 
@@ -331,13 +280,13 @@ class MedhaWidget4x4Provider : BriefWidgetProvider() {
     override val size = HgFace.Size.S4X4
     override val defaultDp = 358f to 386f
     override val slots = listOf(
-        Slot(R.id.widgetRow1, R.id.widgetDone1),
-        Slot(R.id.widgetRow2, R.id.widgetDone2),
-        Slot(R.id.widgetRow3, R.id.widgetDone3),
-        Slot(R.id.widgetRow4, R.id.widgetDone4),
-        Slot(R.id.widgetRow5, R.id.widgetDone5),
-        Slot(R.id.widgetRow6, R.id.widgetDone6),
-        Slot(R.id.widgetRow7, R.id.widgetDone7)
+        Slot(R.id.widgetRow1),
+        Slot(R.id.widgetRow2),
+        Slot(R.id.widgetRow3),
+        Slot(R.id.widgetRow4),
+        Slot(R.id.widgetRow5),
+        Slot(R.id.widgetRow6),
+        Slot(R.id.widgetRow7)
     )
 }
 

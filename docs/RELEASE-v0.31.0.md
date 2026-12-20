@@ -115,3 +115,18 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
 
 ## v0.32.1
 - Rahu kalam removed (About today line, thermometer band and the calculation).
+
+## v0.33.0
+- No icons, no ticks. Each row starts with a bead: a drop of the thermometer's
+  mercury. Solid: yours to do. Red: late. A ring: not your move (waiting on
+  someone, or a decision). Same bead on the widget and the brief screen; titles
+  get the width the icons and ticks took.
+- The widget opens items; nothing is ticked off from the home screen.
+- On the brief screen, swipe a row right when it's done: it slides away and a
+  Snackbar offers Undo for 6 seconds before anything is sent. Hold a row for
+  Done, Snooze, Not a task. TalkBack has a "Done" action. Until the first
+  Done, one quiet line says how.
+- "See-through" no longer wraps and gets cut: the three background choices
+  stay on one line and shrink to fit.
+- Removed with the icons: the kind tiles and their colours, the tick drawable,
+  the widget's tick targets, the waiting icon.

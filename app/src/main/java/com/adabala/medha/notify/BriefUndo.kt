@@ -4,16 +4,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A widget tick is held for a few seconds before it is recorded, so it can be
- * taken back (v0.32.0). A home-screen tap is easy to make by accident, and a
- * Done that reaches the owning app cannot be recalled: the app acts on it.
+ * A Done from the brief screen (swipe, or the long-press menu) is held for a
+ * few seconds before it is recorded, so the Snackbar's Undo can take it back
+ * (v0.32.0 for the widget; since v0.33.0 the widget opens items and the brief
+ * screen is where things are done). A Done that reaches the owning app cannot
+ * be recalled: the app acts on it.
  *
- * While held, the row stays on the widget reading "Done" with an Undo in
- * place of its mark. When [HOLD_MS] has passed the tick is committed through
- * BriefLife.act exactly as before. Undo drops it; nothing was ever sent.
+ * While held, the row leaves the brief and reads "Done" on the widget. When
+ * [HOLD_MS] has passed the tick is committed through BriefLife.act. Undo
+ * drops it; nothing was ever sent.
  *
- * Only the widget's ticks are held. A notification's Done button is a
- * deliberate two-step (pull down, then tap) and stays immediate.
+ * A notification's Done button is a deliberate two-step (pull down, then
+ * tap) and stays immediate.
  *
  * Pure over a JSON string so the harness runs it; the store is a prefs key.
  */

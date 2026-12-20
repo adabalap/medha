@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -168,6 +169,25 @@ object HgArt {
         }
     }
 
+    /**
+     * A drop of mercury (HgFace.Bead): the thermometer's metal as a lit
+     * sphere -- light from the upper left, a darker rim, a pin of shine.
+     * RING is the same drop's outline: present, but not yours to move.
+     */
+    fun bead(c: Canvas, cx: Float, cy: Float, r: Float, b: HgFace.Bead, t: WidgetLook.Theme, d: Float) {
+        if (b == HgFace.Bead.RING) {
+            stroke.color = withAlpha(t.text, 0xB3); stroke.strokeWidth = 1.4f * d
+            c.drawCircle(cx, cy, r - 0.7f * d, stroke)
+            return
+        }
+        val m = WidgetLook.mercury(t, b == HgFace.Bead.HOT)
+        c.drawCircle(cx, cy, r, shade(RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.6f,
+            intArrayOf(m[2], m[1], m[0]), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)))
+        p.shader = null
+        p.color = 0xCCFFFFFF.toInt()
+        c.drawCircle(cx - r * 0.35f, cy - r * 0.38f, r * 0.22f, p)
+    }
+
     /** The Moon as it is: [lit] 0..1, the right side lit while growing. */
     fun moon(c: Canvas, cx: Float, cy: Float, r: Float, lit: Float, waxing: Boolean, litColor: Int, darkColor: Int) {
         p.color = darkColor; c.drawCircle(cx, cy, r, p)
@@ -255,11 +275,11 @@ data class HgWidgetData(
     val asOf: String? = null
 ) {
     /**
-     * [glyph] says what the row is (HgFace.glyph); [held] is a tick being
-     * held for Undo (BriefUndo), drawn as "Done" with Undo in place of the mark.
+     * [bead]: whose move it is (HgFace.bead). [held]: marked done on the brief
+     * screen and held for Undo (BriefUndo); drawn faded, reading "Done".
      */
-    data class Row(val whenText: String, val hot: Boolean, val title: String, val doable: Boolean,
-                   val glyph: HgFace.Glyph = HgFace.Glyph.NOTE, val held: Boolean = false)
+    data class Row(val whenText: String, val hot: Boolean, val title: String,
+                   val bead: HgFace.Bead = HgFace.Bead.SOLID, val held: Boolean = false)
 }
 
 /** Draws the whole Hg widget into one bitmap, exactly the size of its slot. */
@@ -330,25 +350,18 @@ class HgWidgetPainter(private val context: Context) {
         boxes.forEachIndexed { i, b ->
             val row = data.rows.getOrNull(i) ?: return@forEachIndexed
             val bx = b.x * d; val byy = b.y * d; val bw = b.w * d
-            val chk = HgFace.check(b)
-            val textW = bw - chk.w * d - 4 * d
-            c.drawText(if (row.held) DONE else row.whenText, bx, byy + 12 * d, tp(fonts.soraBold, 10.5f, if (row.hot && !row.held) t.hot else t.accent))
-            HgArt.text(c, row.title, bx, byy + 15 * d, textW, tp(fonts.bodyMedium, 13f, if (row.held) HgArt.withAlpha(t.text, 0x80) else t.text),
-                maxLines = if (small) 2 else 2, spacing = 0.95f)
-            if (row.held) {
-                // Held for Undo: the row says Done, the mark becomes Undo.
-                val up = tp(fonts.soraBold, 11.5f, t.accent)
-                val uw = up.measureText(UNDO)
-                c.drawText(UNDO, chk.cx * d - uw / 2, chk.cy * d + 4 * d, up)
-            } else {
-                drawGlyph(c, row.glyph, chk.cx * d, chk.cy * d, d, if (row.hot) t.hot else t.sub)
-            }
+            val ind = HgFace.BEAD_INDENT * d
+            val textW = bw - ind
+            HgArt.bead(c, bx + 5 * d, byy + 8 * d, 4.5f * d, if (row.held) HgFace.Bead.RING else row.bead, t, d)
+            c.drawText(if (row.held) DONE else row.whenText, bx + ind, byy + 12 * d, tp(fonts.soraBold, 10.5f, if (row.hot && !row.held) t.hot else t.accent))
+            HgArt.text(c, row.title, bx + ind, byy + 15 * d, textW, tp(fonts.bodyMedium, 13f, if (row.held) HgArt.withAlpha(t.text, 0x80) else t.text),
+                maxLines = 2, spacing = 0.95f)
             if (!small && i < boxes.size - 1 && data.rows.getOrNull(i + 1) != null) c.drawLine(bx, byy + b.h * d, bx + bw, byy + b.h * d, sep)
         }
         if (!small && data.more > 0) {
             val last = boxes.last()
             val my = (last.y + last.h) * d + 13 * d
-            if (my < h - 4 * d) c.drawText("+${data.more} more in the brief", last.x * d, my, tp(fonts.body, 11.5f, t.sub))
+            if (my < h - 4 * d) c.drawText("+${data.more} more in the brief", (last.x + HgFace.BEAD_INDENT) * d, my, tp(fonts.body, 11.5f, t.sub))
         }
         // The brief's app has gone quiet: say how old this is, in the top
         // right corner, rather than show old items as if they were current.
@@ -360,37 +373,7 @@ class HgWidgetPainter(private val context: Context) {
         return bmp
     }
 
-    /**
-     * The mark at a row's end, by what the row is. A task you can finish is
-     * an empty box (the one mark that looks like a control, because it is
-     * one); everything else is the kind's icon, shared with the brief screen
-     * (BriefIcons) so one shape means one thing in both places.
-     */
-    private fun drawGlyph(c: Canvas, g: HgFace.Glyph, cx: Float, cy: Float, d: Float, color: Int) {
-        if (g == HgFace.Glyph.TASK) {
-            val r = 8.5f * d
-            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.8f * d; this.color = color }
-            c.drawRoundRect(RectF(cx - r, cy - r, cx + r, cy + r), 4.5f * d, 4.5f * d, sp)
-            return
-        }
-        val res = when (g) {
-            HgFace.Glyph.BILL -> R.drawable.ic_kind_bill
-            HgFace.Glyph.DATE -> R.drawable.ic_kind_date
-            HgFace.Glyph.EVENT -> R.drawable.ic_kind_event
-            HgFace.Glyph.WAITING -> R.drawable.ic_kind_waiting
-            HgFace.Glyph.NUDGE -> R.drawable.ic_kind_nudge
-            HgFace.Glyph.ALERT -> R.drawable.ic_kind_alert
-            else -> R.drawable.ic_kind_note
-        }
-        val dr = androidx.core.content.ContextCompat.getDrawable(context, res)?.mutate() ?: return
-        dr.setTint(color)
-        val half = (10 * d).toInt()
-        dr.setBounds((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
-        dr.draw(c)
-    }
-
     private companion object {
         const val DONE = "Done"
-        const val UNDO = "Undo"
     }
 }

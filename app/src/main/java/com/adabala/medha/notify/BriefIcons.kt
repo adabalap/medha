@@ -6,7 +6,7 @@ import com.adabala.medha.R
  * The band and kind lookups, in one place because two surfaces need them.
  *
  * The widget and the full-brief screen must agree about what colour a row's
- * bar is and which glyph sits beside it: the screen is what the widget opens
+ * bar is and which glyph stands for a kind (the brief screen's timeline strip): the screen is what the widget opens
  * into, and a tap that recolours everything makes the user re-find the row
  * they were already looking at. Two copies of the same `when` is how that
  * drifts.
@@ -22,30 +22,6 @@ import com.adabala.medha.R
  * BriefRender is the half of this that the test harness can compile.
  */
 object BriefIcons {
-
-    /**
-     * The tile behind a row's glyph, keyed on KIND.
-     *
-     * Changed from band to kind in v0.18.0. Colouring the tile by urgency
-     * as well as the pill gave four colours and a wall of red whenever
-     * several things were late, which is both ugly and less informative:
-     * every row shouted the same thing. A row now says two things at once
-     * — the tile what it IS, the pill when it is DUE — and the urgency
-     * signal is clearer for having the pill to itself.
-     *
-     * Kind is description rather than warning, so unlike the bands these
-     * are free to be pretty and there is no rule against theming them. They
-     * are simply not themed yet.
-     */
-    fun tile(kind: String?): Int = when (kind) {
-        "bill" -> R.drawable.tile_bill
-        "date" -> R.drawable.tile_date
-        "event" -> R.drawable.tile_event
-        "alert" -> R.drawable.tile_alert
-        "done" -> R.drawable.tile_done
-        "nudge" -> R.drawable.tile_nudge
-        else -> R.drawable.tile_note
-    }
 
     fun labelColor(band: BriefPolicy.Band?): Int = when (band) {
         BriefPolicy.Band.OVERDUE -> R.color.band_overdue

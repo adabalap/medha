@@ -24,18 +24,10 @@
     android:paddingTop="12dp"
     android:paddingBottom="12dp">
 
-    <FrameLayout android:layout_width="36dp" android:layout_height="36dp"
-        android:layout_marginTop="1dp" android:layout_marginEnd="14dp">
-        <ImageView android:id="@+id/rowTile"
-            android:layout_width="match_parent" android:layout_height="match_parent"
-            android:scaleType="fitXY" android:contentDescription="@null"
-            android:src="@drawable/tile_note" />
-        <ImageView android:id="@+id/rowIcon"
-            android:layout_width="19dp" android:layout_height="19dp"
-            android:layout_gravity="center"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_kind_note" />
-    </FrameLayout>
+    <!-- The bead (HgFace.Bead): whose move it is. Centred on the title's first line. -->
+    <com.adabala.medha.ui.HgBeadView android:id="@+id/rowBead"
+        android:layout_width="11dp" android:layout_height="11dp"
+        android:layout_marginTop="8dp" android:layout_marginEnd="14dp" />
 
     <LinearLayout android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="wrap_content" android:orientation="vertical">
@@ -87,12 +79,4 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Done, for agenda rows whose app collects verbs. 44dp tap target. -->
-    <ImageButton android:id="@+id/rowPrimary"
-        android:layout_width="44dp" android:layout_height="44dp"
-        android:layout_marginStart="6dp" android:layout_marginTop="-4dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@drawable/ic_check_circle"
-        android:contentDescription="@string/brief_act_done"
-        android:visibility="gone" />
 </LinearLayout>

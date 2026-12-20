@@ -63,19 +63,12 @@
 
     <!-- Kind colours, dark. Lifted ink, stronger wash. -->
     <color name="kind_bill">#8FBCF7</color>
-    <color name="kind_bill_wash">#2B8FBCF7</color>
     <color name="kind_date">#C4ADF2</color>
-    <color name="kind_date_wash">#2BC4ADF2</color>
     <color name="kind_event">#63D6C4</color>
-    <color name="kind_event_wash">#2B63D6C4</color>
     <color name="kind_alert">#FF9E7E</color>
-    <color name="kind_alert_wash">#2BFF9E7E</color>
     <color name="kind_done">#3DD9C5</color>
-    <color name="kind_done_wash">#2B3DD9C5</color>
     <color name="kind_note">#A7B2C4</color>
     <color name="kind_nudge">#E8C27A</color>         <!-- a follow-up gone quiet: calm, not alarming -->
-    <color name="kind_nudge_wash">#2BE8C27A</color>
-    <color name="kind_note_wash">#2BA7B2C4</color>
 
     <!-- Run / stop and the status dot, lifted for a dark card. The fills
          stay deep enough that white label text still reads on them; the

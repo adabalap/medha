@@ -21,8 +21,7 @@ object HgFace {
     const val LEFT_W = 176f
     const val ROW_TOP = 10f
     const val ROW_H = 46f
-    const val END_PAD = 6f
-    const val CHECK = 40f
+    const val END_PAD = 16f
     const val SMALL_LEFT = 46f
     const val BOTTOM_PAD = 8f
     /** Space kept under the rows for "+3 more in the brief". */
@@ -48,7 +47,6 @@ object HgFace {
     }
 
     /** The Done target (and the drawn tick) at the end of a row. */
-    fun check(row: Box): Box = Box(row.x + row.w - CHECK, row.y + (row.h - CHECK) / 2, CHECK, CHECK)
 
     // ---------------------------------------------------------------- the thermometer
 
@@ -169,32 +167,25 @@ object HgFace {
         todayTe ?: if (tomorrowTe != null && minute >= EVE_FROM) "రేపు $tomorrowTe" else null
 
     /**
-     * What the mark at the end of a widget row is, by the item's kind. The
-     * icon says what the thing IS; only things you can finish look like
-     * something to tick (v0.32.0: a ✔ on every row read as "already done").
+     * The bead in front of a row (v0.33.0): a drop of mercury, the same
+     * metal as the thermometer, so the list and the gauge are one object.
+     * It says one thing at a glance -- whose move it is -- and no more: the
+     * when-label beside it already says when, and the title what. Icons per
+     * kind (v0.32.0) and ticks before them were noise on a home screen.
+     *   SOLID: yours to do.
+     *   HOT:   late (the fever colour, as in the thermometer).
+     *   RING:  not in your hands -- waiting on someone, or a decision to make.
      */
-    enum class Glyph(val completes: Boolean) {
-        TASK(true), BILL(true), DATE(true),
-        EVENT(false), WAITING(false), NUDGE(false), ALERT(false), NOTE(false)
+    enum class Bead { SOLID, HOT, RING }
+
+    fun bead(kind: String?, waitingOn: String?, hot: Boolean): Bead = when {
+        waitingOn != null || kind == "nudge" -> Bead.RING
+        hot -> Bead.HOT
+        else -> Bead.SOLID
     }
 
-    /**
-     * [doable]: the item has an id and its app collects verbs, so Done can be
-     * sent. Without that nothing completes from the widget, whatever the kind.
-     */
-    fun glyph(kind: String?, waitingOn: String?, doable: Boolean): Glyph = when {
-        waitingOn != null -> Glyph.WAITING
-        kind == "nudge" -> Glyph.NUDGE
-        kind == "event" -> Glyph.EVENT
-        kind == "alert" -> Glyph.ALERT
-        kind == "bill" -> Glyph.BILL
-        kind == "date" -> Glyph.DATE
-        doable -> Glyph.TASK
-        else -> Glyph.NOTE
-    }
-
-    /** Whether tapping the row's mark completes it (otherwise the mark opens the item, like the row). */
-    fun completes(g: Glyph, doable: Boolean): Boolean = doable && g.completes
+    /** Where a row's text starts, past its bead (dp). */
+    const val BEAD_INDENT = 16f
 
     /** About today steps a day at a time, this far back and ahead. */
     const val ABOUT_BACK = 30
