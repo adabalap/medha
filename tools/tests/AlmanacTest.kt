@@ -9,7 +9,6 @@
 import com.adabala.medha.notify.Almanac
 import com.adabala.medha.notify.Almanac.Festival
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 private var failures = 0
@@ -114,26 +113,6 @@ fun main() {
 
     check("names: Pournami and Amavasya stand alone; others carry their paksha",
         Almanac.tithiName(14) == "పౌర్ణమి" && Almanac.tithiName(29) == "అమావాస్య" && Almanac.tithiName(15) == "కృష్ణ పాడ్యమి")
-
-    // ---- Rahu kalam (v0.32.0), against published Hyderabad times (vedicfeed, newkerala), ±3 min
-    fun hm(ms: Long) = LocalDateTime.ofEpochSecond((ms + ist) / 1000, 0, ZoneOffset.UTC).let { it.hour * 60 + it.minute }
-    fun wd(d: String) = LocalDate.parse(d).dayOfWeek.value % 7
-    for ((d, from, to) in listOf(
-        Triple("2026-12-15", 14 * 60 + 57, 16 * 60 + 21),   // Tue: 02:57-04:21 PM
-        Triple("2026-12-24", 13 * 60 + 38, 15 * 60 + 2),    // Thu: 01:38-03:02 PM
-        Triple("2026-12-31", 13 * 60 + 42, 15 * 60 + 5),    // Thu: 01:42-03:05 PM
-        Triple("2026-12-10", 13 * 60 + 32, 14 * 60 + 55),   // Thu: 1:32-2:55 PM
-        Triple("2026-12-09", 12 * 60 + 8, 13 * 60 + 31))) { // Wed: 12:08-1:31 PM
-        val r = Almanac.rahu(Almanac.day(start(d), ist), wd(d))
-        check("Rahu kalam $d", kotlin.math.abs(hm(r.first) - from) <= 3 && kotlin.math.abs(hm(r.second) - to) <= 3,
-            "%02d:%02d-%02d:%02d".format(hm(r.first) / 60, hm(r.first) % 60, hm(r.second) / 60, hm(r.second) % 60))
-    }
-    val sun20 = Almanac.day(start("2026-12-20"), ist)
-    val r20 = Almanac.rahu(sun20, 0)
-    check("Sunday's Rahu kalam ends at sunset (the 8th part)", kotlin.math.abs(r20.second - sun20.sunset) < 2_000)
-    check("Monday's is the 2nd part", Almanac.rahu(sun20, 1).first - sun20.sunrise == (sun20.sunset - sun20.sunrise) / 8)
-    check("every weekday's window is an eighth of daylight, inside it", (0..6).all { w ->
-        val (a, b) = Almanac.rahu(sun20, w); a >= sun20.sunrise && b <= sun20.sunset + 1 && kotlin.math.abs((b - a) - (sun20.sunset - sun20.sunrise) / 8) < 2 })
 
     println("AlmanacTest: ${total - failures}/$total passed")
     if (failures > 0) System.exit(1)

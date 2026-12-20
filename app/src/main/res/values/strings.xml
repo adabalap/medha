@@ -433,7 +433,6 @@ Licensed under the terms in the project repository.</string>
     <string name="widget_bg_selected">selected</string>
     <string name="brief_count_tomorrow">things tomorrow</string>
     <string name="brief_count_tomorrow_one">thing tomorrow</string>
-    <string name="brief_rahu">రాహుకాలం %1$s – %2$s</string>
     <string name="brief_about_today">About today</string>
     <string name="brief_about_tomorrow">Tomorrow</string>
     <string name="brief_about_yesterday">Yesterday</string>

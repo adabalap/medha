@@ -95,8 +95,7 @@ object HgArt {
     fun thermometer(
         c: Canvas, cx: Float, top: Float, bottom: Float, tubeW: Float, bulbR: Float, level: Float,
         marks: List<HgFace.Mark>, fever: Boolean, t: WidgetLook.Theme, d: Float, fonts: HgFonts,
-        labels: Boolean = false, nowText: String? = null, maxRight: Float = Float.MAX_VALUE,
-        band: Pair<Float, Float>? = null
+        labels: Boolean = false, nowText: String? = null, maxRight: Float = Float.MAX_VALUE
     ) {
         val a = tubeW / 2
         val by = bottom - bulbR
@@ -148,13 +147,6 @@ object HgArt {
             stroke.color = notch; stroke.strokeWidth = 1.2f * d
             c.drawLine(cx + a - d, ny, cx + a - a * 0.55f, ny, stroke)
             if (labels) c.drawText(word, cx - a - 8 * d, ny + 4 * d, words)
-        }
-
-        // Rahu kalam: a faint bar just left of the glass, across its levels.
-        if (band != null) {
-            p.color = withAlpha(t.hot, 0x66)
-            val bx = cx - a - 7 * d
-            c.drawRoundRect(RectF(bx, yAt(band.second), bx + 3 * d, yAt(band.first)), 1.5f * d, 1.5f * d, p)
         }
 
         // Timed things today, beside the glass.

@@ -97,9 +97,6 @@ class BriefActivity : AppCompatActivity() {
         binding.briefAboutFest.setOnClickListener { nextFest?.let { stepAbout(HgFace.aboutStep(0, it)) } }
     }
 
-    /** 0 = Sunday, in the device's zone. */
-    private fun weekdayOf(t: Long, offset: Long) = Math.floorMod(Math.floorDiv(t + offset, 86_400_000L) + 4, 7L).toInt()
-
     /** Days from today that About today shows; back to today on each return to the screen. */
     private var aboutAt = 0
     /** The next festival after the shown day, in days from today; cached per shown day. */
@@ -141,8 +138,6 @@ class BriefActivity : AppCompatActivity() {
         binding.briefAboutTitle.text = alm.festival?.te ?: alm.tithiTe
         binding.briefAboutTithi.text = if (alm.festival != null) getString(R.string.brief_tithi_until, alm.tithiTe, ends)
             else "${Almanac.MONTHS[alm.month]} · ${(lit * 100).toInt()}% · ${getString(R.string.brief_tithi_until, alm.tithiTe, ends).substringAfter(" · ")}"
-        val (rFrom, rTo) = Almanac.rahu(alm, Math.floorMod(Math.floorDiv(shown + offset, 86_400_000L) + 4, 7L).toInt())
-        binding.briefAboutTithi.append("\n" + getString(R.string.brief_rahu, BriefStory.clock(rFrom, offset), BriefStory.clock(rTo, offset)))
         binding.briefAboutText.text = alm.festival?.about ?: ""
         binding.briefAboutText.visibility = if (alm.festival != null) View.VISIBLE else View.GONE
         // The sun's place only for today; other days show the arc and its times.
@@ -263,9 +258,7 @@ class BriefActivity : AppCompatActivity() {
         binding.briefFestival.text = festLine ?: ""
         binding.briefThermo.show(T, HgFace.level(HgFace.minuteOfDay(now, offset)), HgFace.marks(things, now, offset),
             HgFace.fever(things, now, offset), BriefStory.clock(now, offset), rise = !risen,
-            spoken = "Mercury at ${BriefStory.clock(now, offset)}" + if (HgFace.fever(things, now, offset)) ", running warm: something is late" else "",
-            band = Almanac.rahu(alm, weekdayOf(now, offset)).let { (a, b) ->
-                HgFace.level(HgFace.minuteOfDay(a, offset)) to HgFace.level(HgFace.minuteOfDay(b, offset)) })
+            spoken = "Mercury at ${BriefStory.clock(now, offset)}" + if (HgFace.fever(things, now, offset)) ", running warm: something is late" else "")
         risen = true
 
         // ---- the day's close, from sunset: what you did first, then what carries

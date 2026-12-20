@@ -35,11 +35,8 @@ class HgThermometerView @JvmOverloads constructor(context: Context, attrs: Attri
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES }
 
-    private var band: Pair<Float, Float>? = null
-
-    fun show(t: WidgetLook.Theme, level: Float, marks: List<HgFace.Mark>, fever: Boolean, nowText: String, rise: Boolean, spoken: String,
-             band: Pair<Float, Float>? = null) {
-        theme = t; target = level; this.marks = marks; this.fever = fever; this.nowText = nowText; this.band = band
+    fun show(t: WidgetLook.Theme, level: Float, marks: List<HgFace.Mark>, fever: Boolean, nowText: String, rise: Boolean, spoken: String) {
+        theme = t; target = level; this.marks = marks; this.fever = fever; this.nowText = nowText
         contentDescription = spoken
         anim?.cancel()
         if (rise && !motionOff()) {
@@ -61,7 +58,7 @@ class HgThermometerView @JvmOverloads constructor(context: Context, attrs: Attri
             .measureText(nowText ?: "") + 16 * d
         val cx = (width - pill - 12 * d - tubeW / 2).coerceAtLeast(bulbR + 44 * d)
         HgArt.thermometer(canvas, cx, 2 * d, height - 2 * d, tubeW, bulbR, shown, marks, fever, t, d, fonts,
-            labels = true, nowText = if (shown >= target - 0.001f) nowText else null, maxRight = width.toFloat(), band = band)
+            labels = true, nowText = if (shown >= target - 0.001f) nowText else null, maxRight = width.toFloat())
     }
 }
 

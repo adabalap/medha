@@ -94,20 +94,6 @@ object Almanac {
     }
 
     /**
-     * Rahu kalam (రాహుకాలం) for a day: daylight (sunrise to sunset) in eight
-     * equal parts, and the part named for the weekday -- Monday the 2nd,
-     * Saturday the 3rd, Friday the 4th, Wednesday the 5th, Thursday the 6th,
-     * Tuesday the 7th, Sunday the 8th. [weekday] 0 = Sunday. Uses the real
-     * sunrise and sunset, as panchangams do, not a fixed 6-to-6 day.
-     */
-    fun rahu(d: Day, weekday: Int): Pair<Long, Long> {
-        val part = (d.sunset - d.sunrise) / 8.0
-        val n = intArrayOf(8, 2, 7, 5, 6, 4, 3)[Math.floorMod(weekday, 7)]
-        val from = d.sunrise + (part * (n - 1)).toLong()
-        return from to (d.sunrise + (part * n).toLong())
-    }
-
-    /**
      * The first local day after the one starting at [dayStart] that has a
      * festival, within [within] days, as (its dayStart, its Day); null if none.
      */

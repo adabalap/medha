@@ -106,12 +106,12 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
 - After 9 PM the count is tomorrow's ("2 things / tomorrow"); from 6 PM the
   day before a festival the almanac line says "రేపు <festival>".
 - When the brief's app has gone quiet, the widget says "as of 2:10 PM".
-- Rahu kalam: in About today (for any day shown) and as a faint band beside
-  the brief screen's thermometer; checked against five published Hyderabad
-  times within 3 minutes.
 - From sunset the brief screen closes the day: "3 done today · 2 carry to tomorrow".
 - Fixed: the reworded summary "Evening Tasks / Review your records and avail 6
   things…" passed the fact check. WordingGuard now refuses a title fused into
   a count, and a clear day's headline must stay clear. The sentence was also
   never given the mood's colour (dark on purple); run.sh now fails on any
   brief-screen text view without one.
+
+## v0.32.1
+- Rahu kalam removed (About today line, thermometer band and the calculation).
