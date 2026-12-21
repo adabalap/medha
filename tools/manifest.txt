@@ -215,6 +215,7 @@ samples/notify-pwa/README.md
 samples/notify-pwa/index.html
 tools/check_braces.py
 tools/check_dialog_buttons.py
+tools/check_fgs.py
 tools/check_imports.py
 tools/check_ktor_api.py
 tools/check_mirrored_caps.py

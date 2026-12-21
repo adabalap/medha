@@ -130,3 +130,13 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
   stay on one line and shrink to fit.
 - Removed with the icons: the kind tiles and their colours, the tick drawable,
   the widget's tick targets, the waiting icon.
+
+## v0.33.1
+- Fixed a crash: "Unable to create service InferenceService" /
+  ForegroundServiceStartNotAllowedException. Android 12+ refuses to let a
+  service go foreground when the system revives it while Medha is in the
+  background (e.g. the process woke for a widget redraw) and Medha isn't
+  exempt from battery optimisation. The server now stands down without a
+  crash and posts "Medha stopped in the background" with Start Medha (opens
+  the app and starts it, which is always allowed) and Battery settings.
+- tools/check_fgs.py (CI): every startForeground() must handle that refusal.

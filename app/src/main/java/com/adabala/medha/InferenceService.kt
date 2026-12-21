@@ -59,10 +59,65 @@ class InferenceService : Service() {
         notifier = NotificationHub(applicationContext)
         wake = systemWakeGate()
         scheduler = InferenceScheduler(applicationContext, loadSchedulerConfig(), wake)
-        startForeground(NOTIF_ID, buildNotification("Starting Medha…"))
+        // Android 12+ refuses startForeground() when the service is (re)created
+        // while Medha is in the background and not exempt from battery
+        // optimisation -- typically the system reviving this START_STICKY
+        // service when the process wakes for a widget redraw or an alarm. That
+        // used to crash the app (ForegroundServiceStartNotAllowedException,
+        // 21 Dec). Now the service stands down cleanly and says so, with one tap
+        // to start again from the foreground and one to the battery setting that
+        // stops it happening.
+        blockedInBackground = try {
+            startForeground(NOTIF_ID, buildNotification("Starting Medha…"))
+            false
+        } catch (e: IllegalStateException) {
+            // The class exists only from API 31; matched by name so older
+            // Android never resolves it.
+            if (e.javaClass.name != "android.app.ForegroundServiceStartNotAllowedException") throw e
+            android.util.Log.w(TAG, "Not allowed to start in the background; standing down until opened", e)
+            postStoppedNotice()
+            true
+        }
+    }
+
+    /** Set when Android refused to let the service run in the foreground (see onCreate). */
+    private var blockedInBackground = false
+
+    /**
+     * A plain notification after a refused background start: what happened,
+     * a tap to start Medha (from the foreground, which is always allowed), and
+     * a shortcut to the battery setting that lets it keep running.
+     */
+    private fun postStoppedNotice() = runCatching {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            mgr.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Medha", NotificationManager.IMPORTANCE_LOW))
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        val open = PendingIntent.getActivity(this, 2,
+            Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_START_SERVER), flags)
+        val battery = PendingIntent.getActivity(this, 3,
+            Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), flags)
+        mgr.notify(NOTIF_STOPPED, NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(getString(R.string.server_stopped_title))
+            .setContentText(getString(R.string.server_stopped_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.server_stopped_text)))
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(open)
+            .addAction(0, getString(R.string.server_stopped_start), open)
+            .addAction(0, getString(R.string.server_stopped_battery), battery)
+            .setAutoCancel(true)
+            .build())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (blockedInBackground) {
+            // Not allowed to run from here: stop, and don't ask to be revived
+            // into the same refusal. Opening Medha starts it again.
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
@@ -295,6 +350,7 @@ class InferenceService : Service() {
         private const val TAG = "InferenceService"
         private const val CHANNEL_ID = "medha"
         private const val NOTIF_ID = 1
+        private const val NOTIF_STOPPED = 7
 
         const val ACTION_STOP = "com.adabala.medha.STOP"
 
