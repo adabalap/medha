@@ -76,3 +76,67 @@ Fonts: Ramabhadra (OFL) for Telugu display; see docs/FONTS.md.
 - పాదరసం | Hg, with a light rule between the two names.
 - About today: ‹ › step a day (a month back, a year ahead); the heading names
   the day and taps back to today; "Next festival: …" jumps to it.
+
+## v0.31.3
+- Fixed: the widget looked washed out and the mercury faint. The painter
+  shares one Paint, and a Paint's alpha also fades its gradient; the panel
+  and the mercury drew at whatever alpha the last fill left (the faint glass,
+  the time pill). Gradients now go through `shade()`, which sets the opacity;
+  run.sh fails on any raw gradient fill on the shared paint (with a probe).
+- Mercury colours live in WidgetLook (deep violet on light paper, bright
+  lavender-white on dark and coloured paper, red when late) behind a dark
+  backing in the glass; WidgetLookTest requires 3 of 5 stops at 3:1 on every
+  mood, phase and state.
+- Widget background: Solid (default), Soft, See-through, on the brief screen
+  under the moods. Each mood goes only as see-through as keeps its text 4.5:1
+  over a white, black or grey wallpaper (Almanac to 60%, Sky nearly solid),
+  computed from the theme's colours and tested on every mood and level.
+
+## v0.32.0
+- Thermometer: the long light streak down the tube is gone (it read as a
+  second gauge); a small glint on the bulb keeps the glass looking like glass.
+- Widget rows end in what the row IS, not a ✔ (which read as "already done"):
+  an empty box for a task you can finish, ₹ for a bill, a calendar for a
+  dated reminder, a clock for a meeting, a person for waiting on someone, an
+  hourglass for a nudge. Only a task, a bill or a reminder whose app collects
+  verbs completes from the widget; every other mark opens the item. The ₹ and
+  the person are shared with the brief screen.
+- Undo: a widget tick is held 6 seconds (the row reads "Done", the mark
+  "Undo") before it is sent; notification buttons stay immediate.
+- After 9 PM the count is tomorrow's ("2 things / tomorrow"); from 6 PM the
+  day before a festival the almanac line says "రేపు <festival>".
+- When the brief's app has gone quiet, the widget says "as of 2:10 PM".
+- From sunset the brief screen closes the day: "3 done today · 2 carry to tomorrow".
+- Fixed: the reworded summary "Evening Tasks / Review your records and avail 6
+  things…" passed the fact check. WordingGuard now refuses a title fused into
+  a count, and a clear day's headline must stay clear. The sentence was also
+  never given the mood's colour (dark on purple); run.sh now fails on any
+  brief-screen text view without one.
+
+## v0.32.1
+- Rahu kalam removed (About today line, thermometer band and the calculation).
+
+## v0.33.0
+- No icons, no ticks. Each row starts with a bead: a drop of the thermometer's
+  mercury. Solid: yours to do. Red: late. A ring: not your move (waiting on
+  someone, or a decision). Same bead on the widget and the brief screen; titles
+  get the width the icons and ticks took.
+- The widget opens items; nothing is ticked off from the home screen.
+- On the brief screen, swipe a row right when it's done: it slides away and a
+  Snackbar offers Undo for 6 seconds before anything is sent. Hold a row for
+  Done, Snooze, Not a task. TalkBack has a "Done" action. Until the first
+  Done, one quiet line says how.
+- "See-through" no longer wraps and gets cut: the three background choices
+  stay on one line and shrink to fit.
+- Removed with the icons: the kind tiles and their colours, the tick drawable,
+  the widget's tick targets, the waiting icon.
+
+## v0.33.1
+- Fixed a crash: "Unable to create service InferenceService" /
+  ForegroundServiceStartNotAllowedException. Android 12+ refuses to let a
+  service go foreground when the system revives it while Medha is in the
+  background (e.g. the process woke for a widget redraw) and Medha isn't
+  exempt from battery optimisation. The server now stands down without a
+  crash and posts "Medha stopped in the background" with Start Medha (opens
+  the app and starts it, which is always allowed) and Battery settings.
+- tools/check_fgs.py (CI): every startForeground() must handle that refusal.

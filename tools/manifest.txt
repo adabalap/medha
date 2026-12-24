@@ -54,6 +54,7 @@ app/src/main/java/com/adabala/medha/notify/BriefRender.kt
 app/src/main/java/com/adabala/medha/notify/BriefResolve.kt
 app/src/main/java/com/adabala/medha/notify/BriefStory.kt
 app/src/main/java/com/adabala/medha/notify/BriefTriage.kt
+app/src/main/java/com/adabala/medha/notify/BriefUndo.kt
 app/src/main/java/com/adabala/medha/notify/BriefVerbs.kt
 app/src/main/java/com/adabala/medha/notify/BriefWidgets.kt
 app/src/main/java/com/adabala/medha/notify/BriefWording.kt
@@ -91,7 +92,6 @@ app/src/main/res/drawable/bg_pill.xml
 app/src/main/res/drawable/bg_stat.xml
 app/src/main/res/drawable/ic_battery.xml
 app/src/main/res/drawable/ic_book.xml
-app/src/main/res/drawable/ic_check_circle.xml
 app/src/main/res/drawable/ic_client.xml
 app/src/main/res/drawable/ic_close.xml
 app/src/main/res/drawable/ic_info.xml
@@ -120,17 +120,9 @@ app/src/main/res/drawable/ic_stat_medha.xml
 app/src/main/res/drawable/ic_stop.xml
 app/src/main/res/drawable/ic_thermal.xml
 app/src/main/res/drawable/ic_tune.xml
-app/src/main/res/drawable/tile_alert.xml
-app/src/main/res/drawable/tile_bill.xml
-app/src/main/res/drawable/tile_date.xml
-app/src/main/res/drawable/tile_done.xml
-app/src/main/res/drawable/tile_event.xml
-app/src/main/res/drawable/tile_note.xml
-app/src/main/res/drawable/tile_nudge.xml
 app/src/main/res/drawable/wp_hg_preview_2x2.xml
 app/src/main/res/drawable/wp_hg_preview_4x2.xml
 app/src/main/res/drawable/wp_hg_preview_4x4.xml
-app/src/main/res/drawable/wp_tap.xml
 app/src/main/res/font/ramabhadra.ttf
 app/src/main/res/font/sora_regular.ttf
 app/src/main/res/font/sora_semibold.ttf
@@ -223,6 +215,7 @@ samples/notify-pwa/README.md
 samples/notify-pwa/index.html
 tools/check_braces.py
 tools/check_dialog_buttons.py
+tools/check_fgs.py
 tools/check_imports.py
 tools/check_ktor_api.py
 tools/check_mirrored_caps.py
@@ -255,6 +248,7 @@ tools/tests/BriefRenderTest.kt
 tools/tests/BriefResolveTest.kt
 tools/tests/BriefStoryTest.kt
 tools/tests/BriefTriageTest.kt
+tools/tests/BriefUndoTest.kt
 tools/tests/CapturePolicyTest.kt
 tools/tests/ChatRequestParserTest.kt
 tools/tests/DayLineTest.kt

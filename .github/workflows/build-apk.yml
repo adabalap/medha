@@ -98,6 +98,8 @@ jobs:
       # this finds it in a second.
       - name: Kotlin braces balance
         run: python3 tools/check_braces.py
+      - name: Foreground services survive a background start
+        run: python3 tools/check_fgs.py
 
       - name: Check for missing declarations
         run: python3 tools/check_symbols.py app/src/main/java

@@ -171,6 +171,25 @@ class MainActivity : AppCompatActivity() {
             binding.contentScroll.scrollTo(0, 0)
             binding.contentScroll.smoothScrollTo(0, 0)
         }
+        startIfAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        startIfAsked(intent)
+    }
+
+    /**
+     * "Start Medha" from the notice InferenceService posts when Android refused
+     * to let it run in the background: from here, in the foreground, the start
+     * is always allowed. Consumed once, so rotating the screen doesn't restart.
+     */
+    private fun startIfAsked(i: Intent?) {
+        if (i?.action != ACTION_START_SERVER) return
+        i.action = null
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.cancel(7)
+        if (uiState != UiState.RUNNING && uiState != UiState.LOADING) startMedha()
     }
 
     // --------------------------- navigation ---------------------------
@@ -1700,6 +1719,8 @@ class MainActivity : AppCompatActivity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     companion object {
+        /** Opens Medha and starts the server (InferenceService's "stopped in the background" notice). */
+        const val ACTION_START_SERVER = "com.adabala.medha.START_SERVER"
         private const val POLL_MS = 2000L
         private const val START_GRACE_MS = 25_000L
         private const val RESTART_DELAY_MS = 900L

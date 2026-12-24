@@ -27,7 +27,7 @@ fun main() {
     check("4x2 at the usual size shows three rows", r42.size == 3, r42.toString())
     check("rows start at the right column and stack without gaps", r42.first().x == 176f && r42.zipWithNext().all { (a, b) -> b.y == a.y + a.h })
     check("the last row and '+N more' fit inside the widget", r42.last().y + r42.last().h + HgFace.MORE_H <= 187f)
-    check("a Done target is 40dp, at the row's end, centred on it", HgFace.check(r42[0]).let { it.w == 40f && it.x + it.w == r42[0].x + r42[0].w && it.cy == r42[0].cy })
+    check("rows end 16dp from the edge (no tick column any more)", r42[0].x + r42[0].w == 358f - 16f)
     check("a short 4x2 shows fewer rows, never zero", HgFace.rows(Size.S4X2, 358f, 110f).size == 1)
     check("4x4 shows up to seven", HgFace.rows(Size.S4X4, 358f, 386f).size == 7)
     check("…and never more than its overlay has", HgFace.rows(Size.S4X4, 358f, 900f).size == 7)
@@ -87,6 +87,27 @@ fun main() {
     check("a meeting that is over does not count for today", HgFace.count(listOf(stand), at(12), ist) == (0 to "clear"))
 
     check("day and month across a year end", HgFace.dayMonth(at(0, 0, 12), ist) == "1 Jan" && HgFace.dayMonth(at(0), ist) == "20 Dec")
+
+    // ---- v0.32.0: tomorrow at night, the festival's eve, the row marks
+    val tmr = Thing("Dentist", at(10, 0, 1), "event"); val anyT = Thing("Review deck", null, "note")
+    check("after 9 PM the count is tomorrow's", HgFace.count(listOf(tmr, anyT), at(21, 5), ist) == (1 to "tomorrow"))
+    check("…but not before 9 PM", HgFace.count(listOf(tmr, anyT), at(20, 55), ist).second != "tomorrow")
+    check("…and not while something is still late tonight",
+        HgFace.count(listOf(tmr, Thing("Pay bill", at(0, 0, -1), "bill")), at(22), ist).second == "today")
+    check("…and a guessed date tomorrow does not count", HgFace.count(listOf(Thing("Guess", at(9, 0, 1), "note", dueInferred = true), anyT), at(22), ist).second == "open")
+    check("…nor a thing waiting on someone", HgFace.count(listOf(Thing("Quote", at(9, 0, 1), "note", waitingOn = "Ravi"), anyT), at(22), ist).second == "open")
+    check("words: 1 thing tomorrow", HgFace.countWords(1, "tomorrow") == ("thing" to "tomorrow"))
+    check("festival: today's, all day", HgFace.festivalLine("భోగి", "సంక్రాంతి", 9 * 60) == "భోగి")
+    check("festival: tomorrow's, from 6 PM the day before", HgFace.festivalLine(null, "భోగి", 18 * 60) == "రేపు భోగి")
+    check("…not in the morning", HgFace.festivalLine(null, "భోగి", 11 * 60) == null)
+    check("…nothing either day, nothing", HgFace.festivalLine(null, null, 22 * 60) == null)
+    val B = HgFace.Bead.values().associateBy { it.name }
+    check("yours to do: a solid bead", HgFace.bead("note", null, false) == B["SOLID"])
+    check("late: the fever bead", HgFace.bead("bill", null, true) == B["HOT"])
+    check("waiting on someone: a ring (not your move), even when late", HgFace.bead("note", "Ravi", true) == B["RING"])
+    check("a stalled nudge is a decision: a ring", HgFace.bead("nudge", null, false) == B["RING"])
+    check("a meeting today is a solid bead", HgFace.bead("event", null, false) == B["SOLID"])
+    check("text starts past the bead", HgFace.BEAD_INDENT >= 14f)
 
     println("HgFaceTest: ${total - failures}/$total passed")
     if (failures > 0) System.exit(1)

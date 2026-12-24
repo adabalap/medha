@@ -109,6 +109,14 @@ fun main() {
         BriefStory.lead(Group.REVIEW, 3, app = "Quicksilver") == "Found 3 possible tasks. Keep the real ones." &&
             BriefStory.lead(Group.REVIEW, 1) == "Found 1 possible task. Keep it if it is one.")
 
+    // ---- the evening close (v0.32.0)
+    val sunset = at(17, 46)
+    check("before sunset: no close", BriefStory.closing(3, 2, at(17, 0), sunset) == null)
+    check("after sunset: done first, then what carries", BriefStory.closing(3, 2, at(19), sunset) == "3 done today · 2 carry to tomorrow")
+    check("all done: says nothing is left", BriefStory.closing(2, 0, at(19), sunset) == "2 done today · nothing left for today")
+    check("nothing done, things left", BriefStory.closing(0, 1, at(19), sunset) == "1 carry to tomorrow")
+    check("nothing either way: silent", BriefStory.closing(0, 0, at(19), sunset) == null)
+
     println("BriefStoryTest: ${total - failures}/$total passed")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

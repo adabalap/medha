@@ -114,19 +114,12 @@
          free to be pretty.
          =================================================================== -->
     <color name="kind_bill">#1A5FB4</color>          <!-- money owed -->
-    <color name="kind_bill_wash">#141A5FB4</color>
     <color name="kind_date">#6A3FB5</color>          <!-- a dated obligation -->
-    <color name="kind_date_wash">#146A3FB5</color>
     <color name="kind_event">#0F6E63</color>          <!-- something at a time -->
-    <color name="kind_event_wash">#140F6E63</color>
     <color name="kind_alert">#B3412A</color>          <!-- something wrong now -->
-    <color name="kind_alert_wash">#14B3412A</color>
     <color name="kind_done">#157A3A</color>          <!-- finished -->
-    <color name="kind_done_wash">#14157A3A</color>
     <color name="kind_note">#4A5568</color>          <!-- everything else -->
     <color name="kind_nudge">#8A6417</color>         <!-- a follow-up gone quiet: calm, not alarming -->
-    <color name="kind_nudge_wash">#148A6417</color>
-    <color name="kind_note_wash">#144A5568</color>
 
     <!-- ===================================================================
          RUN / STOP, and the status dot.

@@ -41,6 +41,19 @@ fun main() {
     check("one line is not an answer", WordingGuard.parse("Free till 4 PM") == null)
     check("the prompt carries both lines verbatim", WordingGuard.prompt(h, s).endsWith("Headline: $h\nSentence: $s"))
 
+    // ---- sense, not only facts (v0.32.0): the 20 Dec rewording that passed
+    val ch = "Clear evening"; val cs = "6 things whenever you have a minute: Review your records and avail."
+    check("a title fused into the count is refused (\"…and avail 6 things\")",
+        !WordingGuard.keeps(ch, cs, "Evening Tasks", "Review your records and avail 6 things whenever you have a minute.", false, clear = true))
+    check("…even with a clear headline", !WordingGuard.keeps(ch, cs, "A clear evening", "Review your records and avail 6 things whenever you have a minute.", false, clear = true))
+    check("a clear evening may not become 'Evening Tasks'",
+        !WordingGuard.keeps(ch, cs, "Evening Tasks", "6 things whenever you have a minute: Review your records and avail.", false, clear = true))
+    check("a warm, faithful version still passes",
+        WordingGuard.keeps(ch, cs, "A free evening", "6 things whenever you have a minute, starting with Review your records and avail.", false, clear = true))
+    check("'Plus 6 things' is a proper join",
+        WordingGuard.keeps(ch, cs, "Clear evening ahead", "Plus 6 things whenever you have a minute: Review your records and avail.", false, clear = true))
+    check("a count opening the sentence is fine", WordingGuard.keeps("2 things for today", "Call Ravi and Pay rent.", "2 things today", "Call Ravi, then Pay rent.", false))
+
     println("WordingGuardTest: ${total - failures}/$total passed")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

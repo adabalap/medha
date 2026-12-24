@@ -63,6 +63,22 @@ class HgThermometerView @JvmOverloads constructor(context: Context, attrs: Attri
 }
 
 /** The Moon as it is tonight. */
+/** A row's bead on the brief screen: the same drop as the widget's (HgArt.bead). */
+class HgBeadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+    private var bead = HgFace.Bead.SOLID
+    private var theme: WidgetLook.Theme? = null
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    fun show(b: HgFace.Bead, t: WidgetLook.Theme) { bead = b; theme = t; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        val t = theme ?: return
+        val d = resources.displayMetrics.density
+        HgArt.bead(canvas, width / 2f, height / 2f, minOf(width, height) / 2f - 0.5f * d, bead, t, d)
+    }
+}
+
 class HgMoonView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private var lit = 0f; private var waxing = true; private var litColor = 0; private var darkColor = 0
     fun show(lit: Float, waxing: Boolean, litColor: Int, darkColor: Int) {

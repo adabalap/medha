@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -45,9 +46,21 @@ object HgArt {
     fun withAlpha(c: Int, a: Int) = (c and 0x00FFFFFF) or (a shl 24)
 
     /** The panel: a three-stop gradient corner to corner, rounded. */
-    fun panel(c: Canvas, w: Float, h: Float, t: WidgetLook.Theme, radius: Float) {
-        p.shader = LinearGradient(0f, 0f, w, h, intArrayOf(t.top, t.mid, t.bottom), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(RectF(0f, 0f, w, h), radius, radius, p)
+    /**
+     * [p] with a gradient and the given opacity. Always use this for a shader:
+     * a Paint's alpha also fades its shader, and [p] is shared, so a gradient
+     * set straight on it drew at whatever alpha the last fill left (v0.31.2:
+     * the widget panel at ~15% after the first redraw, the mercury always faint).
+     */
+    private fun shade(s: Shader, alpha: Int = 0xFF): Paint {
+        p.color = (alpha.coerceIn(0, 255) shl 24)
+        p.shader = s
+        return p
+    }
+
+    fun panel(c: Canvas, w: Float, h: Float, t: WidgetLook.Theme, radius: Float, alpha: Int = 0xFF) {
+        c.drawRoundRect(RectF(0f, 0f, w, h), radius, radius,
+            shade(LinearGradient(0f, 0f, w, h, intArrayOf(t.top, t.mid, t.bottom), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP), alpha))
         p.shader = null
     }
 
@@ -95,7 +108,7 @@ object HgArt {
         // Glass.
         val glass = glassPath(cx, top, a, by, bulbR)
         p.style = Paint.Style.FILL
-        p.color = if (lightPaper) withAlpha(t.text, 0x0F) else 0x1AFFFFFF
+        p.color = WidgetLook.glassFill(t)
         c.drawPath(glass, p)
         stroke.strokeWidth = 1.4f * d
         stroke.color = if (lightPaper) withAlpha(t.text, 0x4D) else 0x73FFFFFF
@@ -105,29 +118,25 @@ object HgArt {
         val ia = a * 0.62f
         val ir = bulbR * 0.76f
         val ly = yAt(level)
-        // Violet mercury (v0.31.2): the app's own colour, deep on light paper so
-        // it reads at a glance, lavender on dark; red when something is late.
-        val metal = when {
-            fever -> intArrayOf(0xFF7A1410.toInt(), 0xFFE0452D.toInt(), 0xFFFFB59E.toInt(), 0xFFE0452D.toInt(), 0xFF8E1A12.toInt())
-            lightPaper -> intArrayOf(0xFF2A1D6E.toInt(), 0xFF5A45C8.toInt(), 0xFFB7A6FF.toInt(), 0xFF6750D8.toInt(), 0xFF30227C.toInt())
-            else -> intArrayOf(0xFF5B4CB8.toInt(), 0xFFAE9FFF.toInt(), 0xFFF2EEFF.toInt(), 0xFFC2B6FF.toInt(), 0xFF6858C6.toInt())
-        }
+        // Mercury: deep violet on light paper, bright on dark, red when late (WidgetLook.mercury).
+        val metal = WidgetLook.mercury(t, fever)
         c.save()
         c.clipRect(cx - bulbR - d, ly - ia, cx + bulbR + d, bottom + d)
-        p.shader = LinearGradient(cx - ir, 0f, cx + ir, 0f, metal, floatArrayOf(0f, 0.28f, 0.48f, 0.66f, 1f), Shader.TileMode.CLAMP)
-        c.drawPath(glassPath(cx, ly - ia, ia, by, ir), p)
+        c.drawPath(glassPath(cx, ly - ia, ia, by, ir),
+            shade(LinearGradient(cx - ir, 0f, cx + ir, 0f, metal, floatArrayOf(0f, 0.28f, 0.48f, 0.66f, 1f), Shader.TileMode.CLAMP)))
         p.shader = null
         c.restore()
 
-        // Light on the glass.
+        // Light on the glass: a small glint on the bulb only. The long streak
+        // down the tube read as a second, thinner gauge beside the mercury
+        // (v0.32.0), and the eye had to work out which line was the reading.
         stroke.color = 0x8CFFFFFF.toInt(); stroke.strokeWidth = maxOf(1.2f * d, a * 0.22f)
-        c.drawLine(cx - a * 0.55f, top + a + 3 * d, cx - a * 0.55f, by - bulbR * 0.9f, stroke)
         c.drawArc(RectF(cx - bulbR * 0.54f, by - bulbR * 0.54f, cx - bulbR * 0.10f, by - bulbR * 0.10f), 189f, 90f, false, stroke)
 
         // Hg on the bulb.
         val hg = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = fonts.soraBold; textSize = bulbR * 0.62f; textAlign = Paint.Align.CENTER
-            color = if (fever || lightPaper) 0xFFFFFFFF.toInt() else 0xFF2B2F3A.toInt()
+            color = if (lightPaper || (fever && !t.dark)) 0xFFFFFFFF.toInt() else 0xFF2B2F3A.toInt()
         }
         c.drawText("Hg", cx, by + bulbR * 0.22f, hg)
 
@@ -158,6 +167,25 @@ object HgArt {
             c.drawRoundRect(RectF(px, ly - 11 * d, px + pw, ly + 11 * d), 11 * d, 11 * d, p)
             c.drawText(nowText, px + 8 * d, ly + 4.5f * d, tp)
         }
+    }
+
+    /**
+     * A drop of mercury (HgFace.Bead): the thermometer's metal as a lit
+     * sphere -- light from the upper left, a darker rim, a pin of shine.
+     * RING is the same drop's outline: present, but not yours to move.
+     */
+    fun bead(c: Canvas, cx: Float, cy: Float, r: Float, b: HgFace.Bead, t: WidgetLook.Theme, d: Float) {
+        if (b == HgFace.Bead.RING) {
+            stroke.color = withAlpha(t.text, 0xB3); stroke.strokeWidth = 1.4f * d
+            c.drawCircle(cx, cy, r - 0.7f * d, stroke)
+            return
+        }
+        val m = WidgetLook.mercury(t, b == HgFace.Bead.HOT)
+        c.drawCircle(cx, cy, r, shade(RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 1.6f,
+            intArrayOf(m[2], m[1], m[0]), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)))
+        p.shader = null
+        p.color = 0xCCFFFFFF.toInt()
+        c.drawCircle(cx - r * 0.35f, cy - r * 0.38f, r * 0.22f, p)
     }
 
     /** The Moon as it is: [lit] 0..1, the right side lit while growing. */
@@ -242,22 +270,29 @@ data class HgWidgetData(
     val moonLit: Float,
     val moonWaxing: Boolean,
     val kolamTotal: Int,
-    val kolamDone: Int
+    val kolamDone: Int,
+    /** "as of 2:10 PM" when the brief's app has gone quiet; null when current. */
+    val asOf: String? = null
 ) {
-    data class Row(val whenText: String, val hot: Boolean, val title: String, val doable: Boolean)
+    /**
+     * [bead]: whose move it is (HgFace.bead). [held]: marked done on the brief
+     * screen and held for Undo (BriefUndo); drawn faded, reading "Done".
+     */
+    data class Row(val whenText: String, val hot: Boolean, val title: String,
+                   val bead: HgFace.Bead = HgFace.Bead.SOLID, val held: Boolean = false)
 }
 
 /** Draws the whole Hg widget into one bitmap, exactly the size of its slot. */
 class HgWidgetPainter(private val context: Context) {
     private val fonts by lazy { HgFonts(context) }
 
-    fun draw(size: HgFace.Size, wDp: Float, hDp: Float, t: WidgetLook.Theme, data: HgWidgetData): Bitmap {
+    fun draw(size: HgFace.Size, wDp: Float, hDp: Float, t: WidgetLook.Theme, data: HgWidgetData, bgPct: Int = 100): Bitmap {
         val d = context.resources.displayMetrics.density
         val fs = context.resources.configuration.fontScale.coerceIn(0.85f, 1.15f)
         val w = (wDp * d).toInt().coerceAtLeast(1); val h = (hDp * d).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        HgArt.panel(c, w.toFloat(), h.toFloat(), t, 28 * d)
+        HgArt.panel(c, w.toFloat(), h.toFloat(), t, 28 * d, WidgetLook.bgOpacity(t, bgPct) * 255 / 100)
 
         fun tp(face: Typeface, sp: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = sp * d * fs; this.color = color }
 
@@ -315,18 +350,30 @@ class HgWidgetPainter(private val context: Context) {
         boxes.forEachIndexed { i, b ->
             val row = data.rows.getOrNull(i) ?: return@forEachIndexed
             val bx = b.x * d; val byy = b.y * d; val bw = b.w * d
-            val chk = HgFace.check(b)
-            val textW = bw - chk.w * d - 4 * d
-            c.drawText(row.whenText, bx, byy + 12 * d, tp(fonts.soraBold, 10.5f, if (row.hot) t.hot else t.accent))
-            HgArt.text(c, row.title, bx, byy + 15 * d, textW, tp(fonts.bodyMedium, 13f, t.text), maxLines = if (small) 2 else 2, spacing = 0.95f)
-            if (row.doable) HgArt.check(c, chk.cx * d, chk.cy * d, 11 * d, t.accent, t.on, false, d)
+            val ind = HgFace.BEAD_INDENT * d
+            val textW = bw - ind
+            HgArt.bead(c, bx + 5 * d, byy + 8 * d, 4.5f * d, if (row.held) HgFace.Bead.RING else row.bead, t, d)
+            c.drawText(if (row.held) DONE else row.whenText, bx + ind, byy + 12 * d, tp(fonts.soraBold, 10.5f, if (row.hot && !row.held) t.hot else t.accent))
+            HgArt.text(c, row.title, bx + ind, byy + 15 * d, textW, tp(fonts.bodyMedium, 13f, if (row.held) HgArt.withAlpha(t.text, 0x80) else t.text),
+                maxLines = 2, spacing = 0.95f)
             if (!small && i < boxes.size - 1 && data.rows.getOrNull(i + 1) != null) c.drawLine(bx, byy + b.h * d, bx + bw, byy + b.h * d, sep)
         }
         if (!small && data.more > 0) {
             val last = boxes.last()
             val my = (last.y + last.h) * d + 13 * d
-            if (my < h - 4 * d) c.drawText("+${data.more} more in the brief", last.x * d, my, tp(fonts.body, 11.5f, t.sub))
+            if (my < h - 4 * d) c.drawText("+${data.more} more in the brief", (last.x + HgFace.BEAD_INDENT) * d, my, tp(fonts.body, 11.5f, t.sub))
+        }
+        // The brief's app has gone quiet: say how old this is, in the top
+        // right corner, rather than show old items as if they were current.
+        if (data.asOf != null) {
+            val ap = tp(fonts.soraBold, 10.5f, t.hot)
+            val txt = "as of ${data.asOf}"
+            c.drawText(txt, w - ap.measureText(txt) - 14 * d, h - 9 * d, ap)
         }
         return bmp
+    }
+
+    private companion object {
+        const val DONE = "Done"
     }
 }

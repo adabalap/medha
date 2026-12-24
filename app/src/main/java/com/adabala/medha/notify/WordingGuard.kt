@@ -58,7 +58,7 @@ object WordingGuard {
     }
 
     /** True when the model's version may be shown in place of the rules'. */
-    fun keeps(headline: String, sub: String, newHead: String, newSub: String, overdue: Boolean): Boolean {
+    fun keeps(headline: String, sub: String, newHead: String, newSub: String, overdue: Boolean, clear: Boolean = false): Boolean {
         if (newHead.isBlank() || newSub.isBlank()) return false
         if (newHead.length > MAX_HEADLINE || newSub.length > maxOf(140, sub.length + 40)) return false
         if ('\n' in newHead || '\n' in newSub) return false
@@ -74,6 +74,27 @@ object WordingGuard {
         // Every name kept, in any case.
         val low = now.lowercase()
         if (!names(was).all { it in low }) return false
+        // A count stays a phrase of its own. "Review your records and avail 6
+        // things whenever you have a minute" kept the 6 and every name, and
+        // fused a task's title into the count (v0.31.3). The word before
+        // "N thing(s)" must be a boundary or a joining word, never a title's
+        // last word.
+        val countRe = Regex("(\\S+)?\\s*\\b(\\d+)\\s+things?\\b", RegexOption.IGNORE_CASE)
+        val joiners = setOf("plus", "and", "with", "also", "have", "has", "are", "just", "only", "still", "got",
+            "you've", "there", "there's", "be", "is", "of", "for", "all", "your", "about")
+        for (m in countRe.findAll("$newHead. $newSub")) {
+            val before = m.groupValues[1].trimEnd(',', ';', ':', '.', '!', '?', '—', '-').lowercase()
+            val bounded = m.groupValues[1].isEmpty() || m.groupValues[1].last() in ",;:.!?—-" || before in joiners
+            if (!bounded) return false
+        }
+        // A clear day stays clear: the headline must not turn "Clear evening"
+        // into "Evening Tasks". Kinds that say nothing is due keep a word that
+        // says so, and gain none that says otherwise.
+        if (clear) {
+            val h = newHead.lowercase()
+            if (listOf("clear", "free", "nothing", "done", "quiet", "calm", "easy", "light", "open").none { it in h }) return false
+            if (listOf("task", "due", "overdue", "late", "busy").any { Regex("\\b$it").containsMatchIn(h) }) return false
+        }
         // Overdue must still read as late.
         if (overdue && listOf("overdue", "late", "due", "missed", "past").none { it in low }) return false
         return true

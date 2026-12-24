@@ -13,7 +13,6 @@ import com.adabala.medha.notify.WidgetLook
 import com.adabala.medha.notify.BriefLiveness
 import com.adabala.medha.notify.BriefWording
 import com.adabala.medha.notify.BriefStory
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -22,6 +21,11 @@ import com.adabala.medha.databinding.ActivityBriefBinding
 import com.adabala.medha.notify.BriefJson
 import com.adabala.medha.notify.BriefDismiss
 import com.adabala.medha.notify.BriefIcons
+import com.adabala.medha.ui.HgBeadView
+import com.adabala.medha.notify.BriefActionReceiver
+import com.adabala.medha.notify.BriefUndo
+import com.google.android.material.snackbar.Snackbar
+import androidx.core.view.ViewCompat
 import com.adabala.medha.connect.SavePolicy
 import com.adabala.medha.data.MedhaDatabase
 import com.adabala.medha.diag.Diagnostics
@@ -193,7 +197,11 @@ class BriefActivity : AppCompatActivity() {
 
     private fun render() {
         val now = System.currentTimeMillis()
-        val sections = hub.brief()
+        // A Done held for Undo (BriefUndo) has left the brief already.
+        val heldRaw = BriefActionReceiver.held(this)
+        val sections = hub.brief().map { s ->
+            s.copy(items = s.items.filterNot { it.id != null && BriefUndo.isHeld(heldRaw, s.clientId, it.id, now) })
+        }
         val container = binding.briefContainer
         // Once per render, not once per row.
         refreshNameCache()
@@ -201,6 +209,7 @@ class BriefActivity : AppCompatActivity() {
         // their rows get Done / Accept / Not a task.
         actors = BriefLife.beats(this).map { it.clientId }.toSet()
         container.removeAllViews()
+        hintPlaced = false
         val offset = BriefPolicy.deviceOffset(now)
 
         // TWO lanes, drawn differently on purpose. The agenda is what needs
@@ -228,6 +237,7 @@ class BriefActivity : AppCompatActivity() {
         binding.briefStory.text = headline
         binding.briefStory.setTextColor(if (story.hot) T.hot else T.text)
         binding.briefStorySub.text = sub
+        binding.briefStorySub.setTextColor(T.sub)
         binding.briefEmpty.visibility = if (story.kind == BriefStory.Kind.EMPTY) View.VISIBLE else View.GONE
 
         // ---- the almanac and the count (after the weather app's opening)
@@ -246,16 +256,27 @@ class BriefActivity : AppCompatActivity() {
         binding.briefCountLabel.text = getString(when (kindOfCount) {
             "today" -> if (count == 1) R.string.brief_count_today_one else R.string.brief_count_today
             "open" -> R.string.brief_count_open
+            "tomorrow" -> if (count == 1) R.string.brief_count_tomorrow_one else R.string.brief_count_tomorrow
             else -> R.string.brief_count_clear
         })
         binding.briefSun.text = "↑ ${BriefStory.clock(alm.sunrise, offset)}   ↓ ${BriefStory.clock(alm.sunset, offset)}\n" +
             android.text.format.DateFormat.format("EEEE, d MMMM", now)
-        binding.briefFestival.visibility = if (alm.festival != null) View.VISIBLE else View.GONE
-        binding.briefFestival.text = alm.festival?.te ?: ""
+        val festLine = HgFace.festivalLine(alm.festival?.te, Almanac.day(dayStart + 86_400_000L, offset).festival?.te,
+            HgFace.minuteOfDay(now, offset))
+        binding.briefFestival.visibility = if (festLine != null) View.VISIBLE else View.GONE
+        binding.briefFestival.text = festLine ?: ""
         binding.briefThermo.show(T, HgFace.level(HgFace.minuteOfDay(now, offset)), HgFace.marks(things, now, offset),
             HgFace.fever(things, now, offset), BriefStory.clock(now, offset), rise = !risen,
             spoken = "Mercury at ${BriefStory.clock(now, offset)}" + if (HgFace.fever(things, now, offset)) ", running warm: something is late" else "")
         risen = true
+
+        // ---- the day's close, from sunset: what you did first, then what carries
+        val doneToday = BriefLife.doneToday(this, now)
+        val left = things.count { BriefStory.groupOf(it, now, offset).let { g -> g == BriefStory.Group.NOW || g == BriefStory.Group.TODAY } }
+        val close = BriefStory.closing(doneToday, left, now, alm.sunset)
+        binding.briefClose.visibility = if (close != null) View.VISIBLE else View.GONE
+        binding.briefClose.text = close ?: ""
+        binding.briefClose.setTextColor(T.accent)
 
         // ---- the Kolam mood's muggu: one petal per thing on today's list
         val done = BriefLife.doneToday(this, now)
@@ -330,6 +351,8 @@ class BriefActivity : AppCompatActivity() {
         binding.briefAboutTithi.setTextColor(T.sub)
         binding.briefAboutText.setTextColor(T.sub)
         binding.briefEmpty.setTextColor(T.sub)
+        binding.briefStorySub.setTextColor(T.sub)
+        binding.briefClose.setTextColor(T.accent)
         window.statusBarColor = T.top
         androidx.core.view.WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = !T.dark
     }
@@ -435,11 +458,21 @@ class BriefActivity : AppCompatActivity() {
     }
 
     /** A rounded button in the mood's colours, 40dp tall. */
-    private fun pill(label: String, bg: Int, fg: Int, onClick: () -> Unit): View = TextView(this).apply {
+    /**
+     * A rounded choice. [fit]: the pill has a fixed share of a row (Solid /
+     * Soft / See-through), so its label stays on one line and shrinks to fit
+     * (down to 11sp) rather than wrapping and being cut ("See-throu / gh").
+     */
+    private fun pill(label: String, bg: Int, fg: Int, fit: Boolean = false, onClick: () -> Unit): View = TextView(this).apply {
         text = label; textSize = 14f; setTextColor(fg); setTypeface(HgFonts(context).bodyMedium)
         gravity = android.view.Gravity.CENTER
         minHeight = dp(40); minWidth = dp(64)
-        setPadding(dp(16), 0, dp(16), 0)
+        setPadding(dp(if (fit) 8 else 16), 0, dp(if (fit) 8 else 16), 0)
+        if (fit) {
+            maxLines = 1
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this, 11, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
         background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(bg) }
         isClickable = true; isFocusable = true
         setOnClickListener { onClick() }
@@ -483,6 +516,20 @@ class BriefActivity : AppCompatActivity() {
             isChecked = MoodTheme.shift(this@BriefActivity)
             setOnCheckedChangeListener { _, on -> MoodTheme.setShift(this@BriefActivity, on); render() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        // The widget's background: Solid by default; Soft and See-through let the
+        // wallpaper show. One control, three steps, each checked readable in WidgetLookTest.
+        box.addView(TextView(this).apply { text = getString(R.string.widget_bg_head); textSize = 12.5f; setTextColor(T.sub); typeface = HgFonts(context).soraBold },
+            LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) })
+        val bgRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        val bgNow = MoodTheme.background(this)
+        for ((pct, label) in listOf(100 to R.string.widget_bg_solid, 85 to R.string.widget_bg_soft, 70 to R.string.widget_bg_clear)) {
+            val on = pct == bgNow
+            bgRow.addView(pill(getString(label), if (on) T.disp else HgArt.withAlpha(T.text, 0x14), if (on) T.on else T.text, fit = true) {
+                MoodTheme.setBackground(this, pct); renderMoods()
+            }.apply { contentDescription = getString(label) + if (on) ", " + getString(R.string.widget_bg_selected) else "" },
+                LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) })
+        }
+        box.addView(bgRow)
         // Rarely wanted and not undoable at a glance: at the foot, quiet, confirmed.
         box.addView(pill(getString(R.string.brief_clear_all), android.graphics.Color.TRANSPARENT, T.sub) { confirmClearAll() },
             LinearLayout.LayoutParams(-2, dp(40)).apply { topMargin = dp(8) })
@@ -649,6 +696,15 @@ class BriefActivity : AppCompatActivity() {
         orientation = LinearLayout.VERTICAL
         background = cardBg(26f)
         setPadding(dp(16), dp(4), dp(16), dp(4))
+        // Until the first Done, say how: there is no tick to find any more.
+        if (!review && !hintPlaced && !prefs().getBoolean(PREF_SWIPE_LEARNT, false) &&
+            lines.any { it.id != null && it.clientId in actors }) {
+            hintPlaced = true
+            addView(TextView(context).apply {
+                text = getString(R.string.brief_swipe_hint); textSize = 12.5f; setTextColor(T.sub)
+                setPadding(0, dp(10), 0, dp(2))
+            })
+        }
         lines.forEach { addView(row(it, attribute, parent, review)) }
     }
 
@@ -661,22 +717,22 @@ class BriefActivity : AppCompatActivity() {
                     findViewById<View>(R.id.rowKeep).setOnClickListener { act(line, BriefVerbs.ACCEPT, null, this) }
                     findViewById<View>(R.id.rowNotTask).setOnClickListener { act(line, BriefVerbs.NOT_TASK, null, this) }
                 } else {
-                    findViewById<ImageButton>(R.id.rowPrimary).also {
-                        it.visibility = View.VISIBLE
-                        it.setOnClickListener { act(line, BriefVerbs.DONE, null, this) }
-                    }
+                    // Done is a swipe to the right (or hold for every verb), with
+                    // Undo; and an accessibility action for TalkBack and switches.
+                    swipeToDone(this, line)
+                    ViewCompat.addAccessibilityAction(this, getString(R.string.brief_act_done)) { _, _ -> markDone(line, this); true }
                 }
                 setOnLongClickListener { showVerbs(line); true }
             }
-            findViewById<ImageView>(R.id.rowTile).setImageResource(BriefIcons.tile(line.kind))
-            findViewById<ImageView>(R.id.rowIcon).setImageResource(BriefIcons.icon(line.kind))
+            val nowMs = System.currentTimeMillis()
+            val hot = BriefStory.late(thingOf(line), nowMs, BriefPolicy.deviceOffset(nowMs))
+            findViewById<HgBeadView>(R.id.rowBead).show(HgFace.bead(line.kind, line.waitingOn, hot), T)
             findViewById<TextView>(R.id.rowTitle).also { it.text = line.title; it.setTextColor(T.text) }
             findViewById<TextView>(R.id.rowText).also {
                 it.text = line.text
                 it.setTextColor(T.sub)
                 it.visibility = if (line.text.isBlank()) View.GONE else View.VISIBLE
             }
-            findViewById<ImageButton>(R.id.rowPrimary).setColorFilter(T.accent)
             findViewById<android.widget.Button>(R.id.rowKeep).also {
                 it.backgroundTintList = android.content.res.ColorStateList.valueOf(T.disp); it.setTextColor(T.on)
             }
@@ -706,6 +762,7 @@ class BriefActivity : AppCompatActivity() {
      * the main thread: it may be the first database open.
      */
     private fun act(line: BriefRender.Line, verb: String, until: Long?, from: View? = null) {
+        if (verb == BriefVerbs.DONE) { markDone(line, from); return }
         val itemId = line.id ?: return
         val app = applicationContext
         // Motion that explains (v0.31.0): the row dims and lifts away, then the
@@ -720,7 +777,6 @@ class BriefActivity : AppCompatActivity() {
             runOnUiThread {
                 if (!binding.root.motionOff()) TransitionManager.beginDelayedTransition(binding.root as ViewGroup)
                 toast(when (verb) {
-                    BriefVerbs.DONE -> getString(R.string.brief_done_toast, originOf(line))
                     BriefVerbs.SNOOZE -> getString(R.string.brief_snoozed_toast,
                         android.text.format.DateFormat.format("EEE h:mm a", until ?: 0L).toString())
                     BriefVerbs.NOT_TASK -> getString(R.string.brief_not_task_toast)
@@ -729,6 +785,75 @@ class BriefActivity : AppCompatActivity() {
                 render()
             }
         }.start()
+    }
+
+    /**
+     * Done, with Undo: the row slides away, the brief closes over it, and the
+     * tick is held for [BriefUndo.HOLD_MS] (BriefActionReceiver.hold) while a
+     * Snackbar offers Undo. Nothing reaches the owning app until the hold ends.
+     */
+    private fun markDone(line: BriefRender.Line, from: View?) {
+        val itemId = line.id ?: return
+        val app = applicationContext
+        prefs().edit().putBoolean(PREF_SWIPE_LEARNT, true).apply()
+        val gone = Runnable {
+            Thread {
+                BriefActionReceiver.hold(app, line.clientId, itemId)
+                runOnUiThread {
+                    if (!binding.root.motionOff()) TransitionManager.beginDelayedTransition(binding.root as ViewGroup)
+                    render()
+                    Snackbar.make(binding.root, getString(R.string.brief_done_short, line.title), BriefUndo.HOLD_MS.toInt())
+                        .setAction(R.string.brief_act_undo) {
+                            Thread { BriefActionReceiver.undo(app, line.clientId, itemId); runOnUiThread { render() } }.start()
+                        }
+                        .setBackgroundTint(T.disp).setTextColor(T.on).setActionTextColor(T.on)
+                        .show()
+                }
+            }.start()
+        }
+        if (from != null && !from.motionOff() && from.isAttachedToWindow) {
+            from.animate().translationX(from.width.toFloat()).alpha(0f).setDuration(200).withEndAction(gone).start()
+        } else gone.run()
+    }
+
+    /**
+     * Swipe a row right to mark it done. Vertical scrolling always wins: the
+     * drag is claimed only once it is clearly sideways (past the touch slop
+     * and at least 1.5x as wide as tall), and only to the right. Short of
+     * 35% of the row it springs back. Taps and long-presses work as before.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")   // the accessibility action above is the non-touch path
+    private fun swipeToDone(v: View, line: BriefRender.Line) {
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var x0 = 0f; var y0 = 0f; var swiping = false
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; swiping = false; false }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - x0; val dy = e.rawY - y0
+                    if (!swiping && dx > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                        swiping = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                        view.cancelLongPress(); view.isPressed = false
+                    }
+                    if (swiping) {
+                        val tx = maxOf(0f, dx)
+                        view.translationX = tx
+                        view.alpha = 1f - minOf(0.6f, tx / maxOf(1, view.width))
+                    }
+                    swiping
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (!swiping) false else {
+                        swiping = false
+                        if (e.actionMasked == android.view.MotionEvent.ACTION_UP && e.rawX - x0 > view.width * 0.35f) markDone(line, view)
+                        else view.animate().translationX(0f).alpha(1f).setDuration(180).start()
+                        true
+                    }
+                }
+                else -> false
+            }
+        }
     }
 
     /** Long-press: every verb, with the three snooze choices spelled out. */
@@ -964,7 +1089,15 @@ class BriefActivity : AppCompatActivity() {
             BriefPolicy.MAX_SECTIONS * BriefPolicy.MAX_ITEMS_PER_SECTION
 
         const val TAG = "BriefActivity"
+
+        /** Set by the first Done; until then the brief shows how (one quiet line). */
+        const val PREF_SWIPE_LEARNT = "brief_swipe_learnt"
     }
+
+    private fun prefs() = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+
+    /** The how-to line shows at most once per render, above the first row that can be done. */
+    private var hintPlaced = false
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 

@@ -44,6 +44,35 @@ fun main() {
         check("$name: dark flag matches the panel", t.dark == (WidgetLook.contrast(t.top, 0xFF000000.toInt()) < WidgetLook.contrast(t.top, -1)))
     }
 
+    // ---- the mercury shows: at least three of its five stops reach 3:1 on
+    // every panel stop, seen through the glass (v0.31.2's was faint)
+    for (mood in WidgetLook.MOODS) for (p in Phase.values()) for (fever in listOf(false, true)) {
+        val t = mood.of(p)
+        val name = "${mood.key}/${p.name.lowercase()}${if (fever) " (late)" else ""}"
+        val grounds = listOf(t.top, t.mid, t.bottom).map { WidgetLook.over(WidgetLook.glassFill(t), it) }
+        val strong = WidgetLook.mercury(t, fever).count { m -> grounds.all { g -> WidgetLook.contrast(m, g) >= 3.0 } }
+        check("$name: mercury stands out from its glass", strong >= 3, "$strong of 5 stops at 3:1")
+        check("$name: mercury is opaque", WidgetLook.mercury(t, fever).all { (it ushr 24) == 0xFF })
+    }
+
+    // ---- the widget background levels stay readable over any wallpaper
+    check("background levels are Solid, Soft, See-through", WidgetLook.BG_LEVELS.toList() == listOf(100, 85, 70))
+    check("an odd saved value snaps to a level", WidgetLook.bgLevel(90) == 85 && WidgetLook.bgLevel(10) == 70 && WidgetLook.bgLevel(100) == 100)
+    for (mood in WidgetLook.MOODS) for (p in Phase.values()) for (pct in WidgetLook.BG_LEVELS) {
+        val t = mood.of(p)
+        val drawn = WidgetLook.bgOpacity(t, pct)
+        val a = drawn * 255 / 100
+        // The worst wallpapers: white, black, and a mid grey.
+        val panels = listOf(-1, 0xFF000000.toInt(), 0xFF808080.toInt()).flatMap { wall ->
+            listOf(t.top, t.mid, t.bottom).map { WidgetLook.blend(it, a, wall) } }
+        val worst = panels.minOf { WidgetLook.contrast(t.text, it) }
+        check("${mood.key}/${p.name.lowercase()} at $pct% (drawn $drawn%): text 4.5:1 over any wallpaper", worst >= 4.5, "%.2f".format(worst))
+        check("${mood.key}/${p.name.lowercase()} at $pct%: never more see-through than asked", drawn >= pct)
+    }
+    check("Solid is solid", WidgetLook.MOODS.all { m -> Phase.values().all { WidgetLook.bgOpacity(m.of(it), 100) == 100 } })
+    check("Almanac by day can be properly see-through", WidgetLook.bgOpacity(WidgetLook.ALMANAC.day, 70) == 70)
+    check("Sky by day stays nearly solid (white text on blue)", WidgetLook.bgOpacity(WidgetLook.SKY.day, 70) >= 90)
+
     // ---- the clock
     check("5 AM is dawn", WidgetLook.phaseAt(at(5), ist) == Phase.DAWN)
     check("7:59 AM is still dawn", WidgetLook.phaseAt(at(7, 59), ist) == Phase.DAWN)

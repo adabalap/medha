@@ -21,8 +21,7 @@ object HgFace {
     const val LEFT_W = 176f
     const val ROW_TOP = 10f
     const val ROW_H = 46f
-    const val END_PAD = 6f
-    const val CHECK = 40f
+    const val END_PAD = 16f
     const val SMALL_LEFT = 46f
     const val BOTTOM_PAD = 8f
     /** Space kept under the rows for "+3 more in the brief". */
@@ -48,7 +47,6 @@ object HgFace {
     }
 
     /** The Done target (and the drawn tick) at the end of a row. */
-    fun check(row: Box): Box = Box(row.x + row.w - CHECK, row.y + (row.h - CHECK) / 2, CHECK, CHECK)
 
     // ---------------------------------------------------------------- the thermometer
 
@@ -128,8 +126,19 @@ object HgFace {
     }
 
     /** The big number: things for today, else what is open, else zero. */
+    /** From this minute of the day the widget looks at tomorrow (v0.32.0). */
+    const val NIGHT_FROM = 21 * 60
+
     fun count(things: List<BriefStory.Thing>, now: Long, off: Long): Pair<Int, String> {
         val groups = things.map { BriefStory.groupOf(it, now, off) }
+        // After 9 PM, "6 things open" helps no one: count what tomorrow holds,
+        // unless something is still late tonight (that comes first).
+        if (minuteOfDay(now, off) >= NIGHT_FROM && groups.none { it == BriefStory.Group.NOW }) {
+            val today = Math.floorDiv(now + off, 86_400_000L)
+            val tomorrow = things.count { it.waitingOn == null && it.dueAt != null && !it.dueInferred &&
+                Math.floorDiv(it.dueAt + off, 86_400_000L) == today + 1 }
+            if (tomorrow > 0) return tomorrow to "tomorrow"
+        }
         val today = groups.count { it == BriefStory.Group.NOW || it == BriefStory.Group.TODAY }
         if (today > 0) return today to "today"
         val open = groups.count { it != BriefStory.Group.PAST && it != BriefStory.Group.WAITING }
@@ -147,7 +156,36 @@ object HgFace {
      * waiting on you, "0 things today" when the day is clear.
      */
     fun countWords(count: Int, kind: String): Pair<String, String> =
-        (if (count == 1) "thing" else "things") to (if (kind == "open") "open" else "today")
+        (if (count == 1) "thing" else "things") to (when (kind) { "open" -> "open"; "tomorrow" -> "tomorrow"; else -> "today" })
+
+    /**
+     * The festival line: today's festival; or, from [EVE_FROM] the evening
+     * before, "రేపు <tomorrow's>" so it is not a surprise in the morning.
+     */
+    const val EVE_FROM = 18 * 60
+    fun festivalLine(todayTe: String?, tomorrowTe: String?, minute: Int): String? =
+        todayTe ?: if (tomorrowTe != null && minute >= EVE_FROM) "రేపు $tomorrowTe" else null
+
+    /**
+     * The bead in front of a row (v0.33.0): a drop of mercury, the same
+     * metal as the thermometer, so the list and the gauge are one object.
+     * It says one thing at a glance -- whose move it is -- and no more: the
+     * when-label beside it already says when, and the title what. Icons per
+     * kind (v0.32.0) and ticks before them were noise on a home screen.
+     *   SOLID: yours to do.
+     *   HOT:   late (the fever colour, as in the thermometer).
+     *   RING:  not in your hands -- waiting on someone, or a decision to make.
+     */
+    enum class Bead { SOLID, HOT, RING }
+
+    fun bead(kind: String?, waitingOn: String?, hot: Boolean): Bead = when {
+        waitingOn != null || kind == "nudge" -> Bead.RING
+        hot -> Bead.HOT
+        else -> Bead.SOLID
+    }
+
+    /** Where a row's text starts, past its bead (dp). */
+    const val BEAD_INDENT = 16f
 
     /** About today steps a day at a time, this far back and ahead. */
     const val ABOUT_BACK = 30
