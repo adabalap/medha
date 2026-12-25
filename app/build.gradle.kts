@@ -42,8 +42,8 @@ android {
         applicationId = "com.adabala.medha"
         minSdk = 27
         targetSdk = 34
-        versionCode = 72
-        versionName = "0.33.1"
+        versionCode = 73
+        versionName = "0.34.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -214,7 +214,7 @@ dependencies {
     implementation("io.ktor:ktor-server-status-pages:2.3.12")
 
     // LiteRT-LM
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.13.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 
     // ---------------------------------------------------------------------
     // OPTIONAL: on-device embeddings (vector RAG).

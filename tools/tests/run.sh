@@ -152,6 +152,16 @@ kotlinc "$SRC/sched/WakeGate.kt" WakeGateTest.kt \
 java -jar "$WORK/wake.jar"
 
 echo
+echo "== EngineStreamTest =="
+# The real LlmEngine.kt against a stand-in library that delivers words one at a
+# time. Up to v0.33 streams never streamed and caps never stopped the model.
+COROUTINES="$(dirname "$(dirname "$(readlink -f "$(command -v kotlinc)")")")/lib/kotlinx-coroutines-core-jvm.jar"
+kotlinc -nowarn -cp "$COROUTINES" stubs/engine/*.kt "$SRC/LlmEngine.kt" "$SRC/oai/MultimodalProbe.kt" \
+  "$SRC/oai/MultimodalLadder.kt" "$SRC/oai/BackendConstraint.kt" EngineStreamTest.kt \
+  -include-runtime -d "$WORK/engine.jar"
+java -cp "$WORK/engine.jar:$COROUTINES" EngineStreamTestKt
+
+echo
 echo "== EmbedderTest =="
 kotlinc "$SRC/rag/Embedder.kt" EmbedderTest.kt \
   -include-runtime -d "$WORK/embed.jar"

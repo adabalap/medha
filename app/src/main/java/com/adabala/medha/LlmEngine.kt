@@ -6,16 +6,22 @@ import com.adabala.medha.oai.BackendConstraint
 import com.adabala.medha.oai.MultimodalLadder
 import com.adabala.medha.oai.MultimodalProbe
 import com.google.ai.edge.litertlm.Backend
-import com.google.ai.edge.litertlm.Engine
-import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -306,7 +312,7 @@ class LlmEngine(private val appContext: Context) {
                 withContext(Dispatchers.IO) {
                     val start = System.currentTimeMillis()
                     val text = e.createConversation().use { conv ->
-                        extractText(conv.sendMessage(full))
+                        textOf(conv.sendMessage(full))
                     }
                     val ms = System.currentTimeMillis() - start
                     val outTokens = SystemInfo.estimateTokens(text)
@@ -323,20 +329,18 @@ class LlmEngine(private val appContext: Context) {
     /**
      * One-shot generation with a hard output cap.
      *
-     * The LiteRT-LM surface Medha binds takes no max-tokens parameter, so
-     * `max_tokens` was advisory: a client could ask for 300 and get a
-     * thousand. This enforces it by generating through the *streaming* path
-     * and stopping early, which is a real cap rather than a truncation —
-     * tokens past the limit are never produced, so the phone does not spend
-     * the compute. That matters most for Telugu, which costs roughly 2.2x
-     * the tokens for the same text.
+     * The library takes the cap itself since 0.14 and stops the model there,
+     * so tokens past it are never produced. That matters most for Telugu,
+     * which costs roughly 2.2x the tokens for the same text.
+     *
+     * Up to v0.33 this did not work. The cap was enforced by leaving the
+     * stream early, and the stream never streamed (see [generateStream]), so
+     * a request for 300 tokens computed the whole answer first.
      *
      * Returns the text and whether the cap was what ended it, so the caller
-     * can report `finish_reason: "length"` honestly instead of guessing.
-     *
-     * Falls back to [generate] when the installed AAR has no async path, in
-     * which case the cap is applied by truncation and [Capped.truncated]
-     * says so.
+     * can report `finish_reason: "length"`. The library says "stop" for both,
+     * so this counts: it streams one piece per token, a few of them empty
+     * while a character is still incomplete.
      */
     suspend fun generateCapped(
         prompt: String,
@@ -350,28 +354,17 @@ class LlmEngine(private val appContext: Context) {
 
         val start = System.currentTimeMillis()
         val sb = StringBuilder()
-        var hitCap = false
-        // takeWhile checks BEFORE each emission, so the chunk that crosses
-        // the cap is appended in full and the next one stops the flow.
-        // Overrunning by at most one chunk is deliberate: cutting mid-chunk
-        // would truncate a word, and takeWhile cancels the upstream, so the
-        // model genuinely stops rather than being left to finish.
-        //
-        // NOT a hand-rolled `collectWhile` -- no such operator exists in
-        // kotlinx.coroutines, and with the library off this classpath an
-        // invented name compiles to the same "unresolved reference" noise as
-        // every real Android symbol. takeWhile and collect are both already
-        // used in this file.
-        generateStream(prompt, systemInstruction)
-            .takeWhile { !hitCap }
-            .collect { delta ->
-                sb.append(delta)
-                if (SystemInfo.estimateTokens(sb.toString()) >= maxTokens) hitCap = true
-            }
+        var pieces = 0
+        generateStream(prompt, systemInstruction, maxTokens).collect { delta ->
+            sb.append(delta)
+            pieces++
+        }
         val ms = System.currentTimeMillis() - start
         val text = sb.toString()
         val inTokens = SystemInfo.estimateTokens(composePrompt(prompt, systemInstruction))
-        return Capped(text, inTokens, SystemInfo.estimateTokens(text), ms, hitCap, truncated = false)
+        val outTokens = SystemInfo.estimateTokens(text)
+        val hitCap = pieces >= maxTokens || outTokens >= maxTokens
+        return Capped(text, inTokens, outTokens, ms, hitCap, truncated = false)
     }
 
     /**
@@ -449,7 +442,7 @@ class LlmEngine(private val appContext: Context) {
                 withContext(Dispatchers.IO) {
                     val start = System.currentTimeMillis()
                     val out = e.createConversation().use { conv ->
-                        extractText(conv.sendMessage(Contents.of(parts)))
+                        textOf(conv.sendMessage(Contents.of(parts)))
                     }
                     val ms = System.currentTimeMillis() - start
                     val outTokens = SystemInfo.estimateTokens(out)
@@ -506,66 +499,45 @@ class LlmEngine(private val appContext: Context) {
     }
 
     /**
-     * Streaming generation as a Flow of *deltas*.
+     * Streaming generation as a Flow of *deltas*: each emission is new text.
      *
-     * The installed AAR may emit either incremental deltas or a growing
-     * cumulative string; the LiteRT-LM Kotlin surface does not document which,
-     * and it has differed between builds. We detect it: if an emission starts
-     * with everything we have emitted so far, we treat the stream as cumulative
-     * and forward only the tail. Otherwise we forward it verbatim. Consumers
-     * therefore always receive true deltas, which is what an SSE client and the
-     * OpenAI wire format both expect.
+     * Up to v0.33 this looked for `sendMessageAsync(String)` by reflection.
+     * No version of the library ever had that method: the one it has takes a
+     * second argument with a Kotlin default, which reflection does not see.
+     * So every stream fell back to waiting for the whole answer and sending
+     * it in one piece. The call is a plain one now, and a library that
+     * changes it breaks the build instead of quietly breaking this.
+     *
+     * [maxTokens] is the library's own output limit; null means the model's.
      */
-    fun generateStream(prompt: String, systemInstruction: String? = null): Flow<String> = flow {
+    fun generateStream(
+        prompt: String,
+        systemInstruction: String? = null,
+        maxTokens: Int? = null
+    ): Flow<String> = flow {
         val e = engine ?: error("No model loaded")
         val full = composePrompt(prompt, systemInstruction)
         inFlight.incrementAndGet()
         try {
             gate.withLock {
                 val start = System.currentTimeMillis()
-                var acc = ""
+                val acc = StringBuilder()
                 val conv = e.createConversation()
                 try {
-                    val flowMethod = runCatching {
-                        conv.javaClass.getMethod("sendMessageAsync", String::class.java)
-                    }.getOrNull()
-
-                    var streamed = false
-                    if (flowMethod != null) {
-                        @Suppress("UNCHECKED_CAST")
-                        val f = runCatching { flowMethod.invoke(conv, full) as? Flow<Any?> }.getOrNull()
-                        if (f != null) {
-                            streamed = true
-                            f.collect { msg ->
-                                val piece = extractText(msg)
-                                if (piece.isEmpty()) return@collect
-                                val delta = if (piece.startsWith(acc) && piece.length >= acc.length) {
-                                    piece.substring(acc.length)   // cumulative stream
-                                } else {
-                                    piece                          // already a delta
-                                }
-                                if (delta.isNotEmpty()) {
-                                    acc += delta
-                                    emit(delta)
-                                }
-                            }
+                    messages(conv, full, maxTokens?.takeIf { it > 0 }).collect { msg ->
+                        // The last message of a stream has no text; it says how it ended.
+                        val delta = textOf(msg)
+                        if (delta.isNotEmpty()) {
+                            acc.append(delta)
+                            emit(delta)
                         }
-                    }
-
-                    if (!streamed) {
-                        // Fallback: AAR has no async surface. One emission.
-                        val text = extractText(conv.sendMessage(full))
-                        acc = text
-                        if (text.isNotEmpty()) emit(text)
                     }
                 } finally {
                     runCatching { conv.close() }
-                    // Streaming requests used to bypass metrics entirely, so
-                    // /metrics under-reported every SSE consumer.
                     val ms = System.currentTimeMillis() - start
                     SystemInfo.record(
                         SystemInfo.estimateTokens(full),
-                        SystemInfo.estimateTokens(acc),
+                        SystemInfo.estimateTokens(acc.toString()),
                         ms
                     )
                 }
@@ -577,139 +549,40 @@ class LlmEngine(private val appContext: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
+    /**
+     * The library's stream, minus two traps in its own Flow version.
+     *
+     * That one hands over at most 64 pieces a slow reader has not taken yet
+     * and drops the rest: words missing from the middle of an answer. And
+     * when the reader leaves, it does not tell the model, which goes on
+     * computing for nobody while the next request waits.
+     */
+    private fun messages(conv: Conversation, text: String, maxTokens: Int?): Flow<Message> =
+        callbackFlow {
+            conv.sendMessageStream(
+                text,
+                object : MessageCallback {
+                    override fun onMessage(message: Message) { trySend(message) }
+                    override fun onDone() { close() }
+                    override fun onError(throwable: Throwable) { close(throwable) }
+                },
+                maxOutputToken = maxTokens
+            )
+            // Also runs after a normal end, when there is nothing left to cancel.
+            awaitClose { runCatching { conv.cancelProcess() } }
+        }.buffer(Channel.UNLIMITED)
+
     private fun composePrompt(prompt: String, systemInstruction: String?): String =
         if (systemInstruction.isNullOrBlank()) prompt
         else "System: $systemInstruction\n\n$prompt"
 
     /**
-     * Extracts plain text from whatever the installed LiteRT-LM AAR's
-     * `Message` type actually looks like.
-     *
-     * Every other official LiteRT-LM binding represents a response as
-     * `content: [{type: "text", text: "..."}]`, not a flat string — e.g.
-     * `response.content[0].text` in the JS SDK, `response["content"][0]
-     * ["text"]` in Python. The Kotlin `Message` class very likely mirrors
-     * that shape rather than exposing a flat `getText()`. The previous
-     * version only tried `getText()` and fell back to `msg.toString()` on
-     * anything else — which, if `getText()` doesn't actually exist on this
-     * type, means every streamed AND non-streamed response silently became
-     * the raw Kotlin data-class dump of the Message object (something like
-     * `Message(role=ASSISTANT, content=[Text(text=Hello)])`) instead of the
-     * reply text. That failure mode never throws, so it looks exactly like
-     * "streaming is broken" or "the model returns garbage" without any
-     * exception anywhere to point at it.
-     *
-     * Tries, in order: a direct `getText()`; then a `content`/`contents`
-     * list, walking it for text-typed items only (so a tool-call or
-     * image/audio entry never leaks its raw payload into chat text); then
-     * gives up to `toString()` as a genuine last resort — logging loudly
-     * when it has to, so a future SDK shape change is visible instead of
-     * silently wrong.
+     * The words of one message: its text parts and nothing else, so a tool
+     * call, a picture or the model's private reasoning never reaches a chat.
+     * Empty when there are none, as in the message that ends a stream.
      */
-    private fun extractText(msg: Any?): String {
-        if (msg == null) return ""
-
-        runCatching {
-            val t = msg.javaClass.getMethod("getText").invoke(msg) as? String
-            if (!t.isNullOrEmpty()) return t
-        }
-
-        runCatching {
-            val content = listOf("getContent", "getContents", "getParts", "getItems")
-                .firstNotNullOfOrNull { name ->
-                    runCatching { msg.javaClass.getMethod(name).invoke(msg) }.getOrNull()
-                }
-            val text = textFrom(content)
-            if (!text.isNullOrEmpty()) return text
-        }
-
-        warnOnce(msg.javaClass)
-        return msg.toString()
-    }
-
-    /**
-     * Text out of a content holder, whether it is a list or wraps one.
-     *
-     * `getContents()` on 0.13.1's Message does not return a List -- it
-     * returns a `Contents`, which the SDK probe reports as its own class.
-     * The previous version tested `content is Iterable<*>`, that was false,
-     * and every generation fell through to Message.toString(): a Kotlin
-     * data-class rendering, so chat output carried `Message(role=..., ...)`
-     * scaffolding around the real answer and the only sign was a log line.
-     *
-     * Rather than hard-code an accessor name for one version, this unwraps
-     * one level by looking for any no-argument getter that yields an
-     * Iterable. That survives the SDK renaming it.
-     */
-    private fun textFrom(content: Any?): String? {
-        if (content == null) return null
-
-        if (content is Iterable<*>) {
-            val text = content.mapNotNull(::extractTextFromContentItem).joinToString("")
-            return text.ifEmpty { null }
-        }
-
-        // A single content item, not a collection of them.
-        extractTextFromContentItem(content)?.let { if (it.isNotEmpty()) return it }
-
-        // A wrapper. Any no-arg getter returning an Iterable will do.
-        for (m in runCatching { content.javaClass.methods }.getOrNull().orEmpty()) {
-            if (m.parameterTypes.isNotEmpty()) continue
-            if (!m.name.startsWith("get") && m.name != "iterator") continue
-            if (m.name == "getClass") continue
-            val v = runCatching { m.invoke(content) }.getOrNull() ?: continue
-            if (v is Iterable<*> || v is Iterator<*>) {
-                val items = if (v is Iterator<*>) v.asSequence().toList() else (v as Iterable<*>).toList()
-                val text = items.mapNotNull(::extractTextFromContentItem).joinToString("")
-                if (text.isNotEmpty()) return text
-            }
-        }
-        return null
-    }
-
-    /**
-     * The fallback warning, once per class rather than once per generation.
-     *
-     * It fired on every message, so a device log was six identical lines
-     * saying the output might be wrong and not one saying what to do about
-     * it. The method list is what actually ends the guessing: it names the
-     * accessor this build should be reading.
-     */
-    private fun warnOnce(cls: Class<*>) {
-        if (!warnedClasses.add(cls.name)) return
-        val methods = runCatching {
-            cls.methods.filter { it.parameterTypes.isEmpty() }
-                .map { "${it.name}(): ${it.returnType.simpleName}" }
-                .sorted()
-        }.getOrNull().orEmpty()
-        Diagnostics.w(
-            TAG,
-            "extractText: no known text accessor on ${cls.name}; falling back to " +
-                "toString(), so generated text may carry wrapper scaffolding. " +
-                "No-arg methods on it: ${methods.joinToString(", ").ifEmpty { "none" }}"
-        )
-    }
-
-    private val warnedClasses = java.util.Collections.newSetFromMap(
-        java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-    )
-
-    /** One item of a Message's content list; null if it isn't a text item. */
-    private fun extractTextFromContentItem(item: Any?): String? {
-        if (item == null) return null
-        // Skip anything explicitly typed as non-text (tool calls, images,
-        // audio) so their raw payload never leaks into chat output.
-        val type = runCatching {
-            item.javaClass.getMethod("getType").invoke(item)?.toString()
-        }.getOrNull()
-        if (type != null && !type.equals("text", ignoreCase = true)) return null
-
-        for (name in listOf("getText", "component1")) {
-            val v = runCatching { item.javaClass.getMethod(name).invoke(item) as? String }.getOrNull()
-            if (!v.isNullOrEmpty()) return v
-        }
-        return null
-    }
+    private fun textOf(msg: Message): String =
+        msg.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
 
     fun close() {
         synchronized(lifecycle) { closeLocked() }

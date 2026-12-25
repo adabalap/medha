@@ -120,6 +120,8 @@ goAsync setAndAllowWhileIdle addExtras setLayerType setShadowLayer clearShadowLa
 
 invalidate compareBy
 sin cos tan asin acos atan atan2 sqrt cbrt exp ln log log10 log2 hypot floor ceil sign truncate
+# kotlinx.coroutines ProducerScope, inside a callbackFlow (LlmEngine.messages).
+trySend
 # Ktor extensions on ApplicationCall. Called bare inside this project's own
 # `ApplicationCall.xxx()` helpers, where the receiver is implicit. These were
 # invisible until the literal-stripping bug above was fixed, because the
