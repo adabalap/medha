@@ -66,7 +66,6 @@ TOKEN_ONLY = {
     "/metrics": "aggregate counters; no per-client data",
     "/scheduler": "queue and thermal state; no per-client data",
     "/v1/models": "lists the single loaded model, which every client shares",
-    "/v1/embeddings": "returns 501 unconditionally; there is nothing to authorize",
 }
 
 # Calls that constitute an authorization check.

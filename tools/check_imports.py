@@ -92,7 +92,7 @@ DEFAULT = {
 String Int Long Float Double Boolean Char Byte Short Any Unit Nothing Number
 Array List Map Set MutableList MutableMap MutableSet Collection Iterable
 Sequence Pair Triple Result Regex RegexOption MatchResult Comparable
-CharSequence Throwable Exception RuntimeException IllegalArgumentException
+CharSequence Character Throwable Exception RuntimeException IllegalArgumentException
 IllegalStateException UnsupportedOperationException NullPointerException
 NumberFormatException IndexOutOfBoundsException ClassCastException
 ArithmeticException ConcurrentModificationException NoSuchElementException

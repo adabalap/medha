@@ -33,7 +33,7 @@ import kotlin.math.sqrt
  */
 interface Embedder {
 
-    /** Stable identity of the embedding space, e.g. "embeddinggemma-300m@768". */
+    /** Stable identity of the embedding space, e.g. "embeddinggemma-2-text-270m@768". */
     val id: String
 
     /** Output vector length. */
@@ -42,14 +42,17 @@ interface Embedder {
     /** Longest input in tokens; text beyond this is truncated by the model. */
     val maxTokens: Int
 
-    /** True once the underlying model is loaded and usable. */
+    /** True when a request will be answered. The model may still have to be opened for it. */
     val isReady: Boolean
+
+    /** Why a model that is here can't be used, in words; null when nothing is wrong. */
+    val trouble: String? get() = null
 
     suspend fun embedQuery(text: String): FloatArray?
 
     suspend fun embedDocument(text: String, title: String? = null): FloatArray?
 
-    /** Releases native resources. Safe to call repeatedly. */
+    /** Gives the memory back. Safe to call repeatedly, and not the end: a later request may open the model again. */
     fun close() {}
 
     companion object {

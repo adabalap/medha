@@ -21,9 +21,9 @@ import com.adabala.medha.sched.InferenceScheduler
 import com.adabala.medha.net.PortProbe
 import com.adabala.medha.sched.SchedulerConfig
 import com.adabala.medha.sched.WakeGate
-import com.adabala.medha.rag.AiEdgeEmbedder
+import com.adabala.medha.rag.EmbedModelStore
 import com.adabala.medha.rag.Embedder
-import com.adabala.medha.rag.NoEmbedder
+import com.adabala.medha.rag.LiteRtEmbedder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +40,12 @@ class InferenceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var engine: LlmEngine
     private var server: LocalServer? = null
-    private var embedder: Embedder = NoEmbedder
+
+    // Always the same object: whether a model is here is asked at every request,
+    // so one that arrives while Medha is serving is used from then on.
+    private val embedder: Embedder by lazy {
+        LiteRtEmbedder(EmbedModelStore.shared(filesDir), java.io.File(cacheDir, "embed"))
+    }
     private lateinit var scheduler: InferenceScheduler
     private lateinit var registry: ClientRegistry
     private lateinit var notifier: NotificationHub
@@ -143,12 +148,6 @@ class InferenceService : Service() {
         scheduler.config = loadSchedulerConfig()
         val requireAuth = prefs.getBoolean(KEY_REQUIRE_AUTH, true)
         val db = MedhaDatabase.get(applicationContext)
-
-        // Optional and non-fatal: with no model files or no SDK on the
-        // classpath this returns NoEmbedder and RAG stays lexical.
-        if (!embedder.isReady) {
-            embedder = AiEdgeEmbedder.createOrNull(applicationContext)
-        }
 
         // Restart the server if the port changed. Previously the server was
         // created once and never rebound, so editing the port in the UI and
@@ -260,8 +259,8 @@ class InferenceService : Service() {
             engine.close()
             // The embedding model is a second resident model; release it too or
             // the trim accomplishes much less than it appears to.
+            // It comes back by itself with the next request.
             runCatching { embedder.close() }
-            embedder = NoEmbedder
             engine.recordError("engine released under memory pressure; restart to reload")
             updateNotification("Released under memory pressure")
         }
@@ -274,7 +273,6 @@ class InferenceService : Service() {
         com.adabala.medha.notify.BriefWording.engine = null
         engine.close()
         runCatching { embedder.close() }
-        embedder = NoEmbedder
         wake.releaseAll()
         scope.cancel()
         super.onDestroy()

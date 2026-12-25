@@ -60,3 +60,43 @@ class Conversation : AutoCloseable {
     fun cancelProcess() { check(alive); cancelled = true; Fake.cancels.incrementAndGet() }
     override fun close() { check(alive) { "closed already" }; alive = false; Fake.open.decrementAndGet() }
 }
+
+// ---- embeddings ------------------------------------------------------------
+// The vector says what was embedded: [chars, tokens, first letter's code, ...].
+object FakeEmbed {
+    val opened = AtomicInteger(); val closed = AtomicInteger(); val live = AtomicInteger(); val calls = AtomicInteger()
+    val together = AtomicInteger(); val mostTogether = AtomicInteger()
+    @Volatile var refuseToOpen: Throwable? = null
+    @Volatile var failWith: Throwable? = null
+    @Volatile var size = 768
+    @Volatile var stepMs = 0L
+    @Volatile var lastText = ""
+    @Volatile var config: EmbeddingEngineConfig? = null
+    fun reset() { opened.set(0); closed.set(0); live.set(0); calls.set(0); together.set(0); mostTogether.set(0); refuseToOpen = null; failWith = null; size = 768; stepMs = 0; lastText = ""; config = null }
+    /** Roughly Gemma's: four Latin letters a token, but hardly more than one Telugu one. */
+    fun tokens(s: String) = 2 + (s.count { it.code < 128 } / 4.0 + s.count { it.code >= 128 } / 1.3).toInt()
+}
+class LiteRtLmJniException(m: String) : RuntimeException(m)
+sealed class InputData { data class Text(val text: String) : InputData() }
+class EmbeddingEngineConfig(val modelPath: String? = null, val backend: Backend? = null, val cacheDir: String? = null, val maxInputLength: Int? = null)
+class EmbeddingOptions(val normalize: Boolean? = null, val outputSize: Int? = null)
+class EmbeddingResponse(val embedding: FloatArray)
+class EmbeddingEngine(val config: EmbeddingEngineConfig) : AutoCloseable {
+    private var up = false
+    fun initialize() { FakeEmbed.refuseToOpen?.let { throw it }; check(!up); up = true; FakeEmbed.config = config; FakeEmbed.opened.incrementAndGet(); FakeEmbed.live.incrementAndGet() }
+    fun computeEmbedding(contents: List<InputData>, options: EmbeddingOptions = EmbeddingOptions()): EmbeddingResponse {
+        check(up) { "EmbeddingEngine is not initialized." }
+        FakeEmbed.calls.incrementAndGet()
+        val now = FakeEmbed.together.incrementAndGet(); FakeEmbed.mostTogether.accumulateAndGet(now, Math::max)
+        try {
+            if (FakeEmbed.stepMs > 0) Thread.sleep(FakeEmbed.stepMs)
+            FakeEmbed.failWith?.let { throw it }
+            val t = (contents.single() as InputData.Text).text; val n = FakeEmbed.tokens(t); val max = config.maxInputLength ?: 8192
+            // The words of runtime/executor/embedding_litert_compiled_model_executor.cc, through the JNI's own prefix.
+            if (n > max) throw LiteRtLmJniException("ComputeEmbedding failed: INVALID_ARGUMENT: Input sequence length ($n) exceeds maximum supported signature length ($max).")
+            FakeEmbed.lastText = t
+            return EmbeddingResponse(FloatArray(FakeEmbed.size) { if (it == 0) 3f else if (it == 1) 4f else 0f })
+        } finally { FakeEmbed.together.decrementAndGet() }
+    }
+    override fun close() { check(up) { "EmbeddingEngine is not initialized." }; up = false; FakeEmbed.closed.incrementAndGet(); FakeEmbed.live.decrementAndGet() }
+}

@@ -175,44 +175,19 @@ inside roughly your configured window, not left hanging. `GET /system` while
 this is happening should show `queueDepth` and `inFlight` reflecting both
 requests, not silently dropping the stuck one.
 
-### 3c. Embedder dimension probe
+### 3c. Embeddings
+
+Settings, Meaning search, Download (165 MB). Then:
 
 ```
-adb logcat -s AiEdgeEmbedder
-```
-
-restart Medha with an embedding model dropped in `models/embed/` (see
-`docs/EMBEDDINGS.md` for exactly where and which files). You should see one
-of:
-
-- `Embedder ready: <name>@<N> (seq=<S>, measured via startup probe)` — note
-  `<N>` is now measured, not assumed. If you're running a 768-dim export this
-  will read `@768` same as before; the fix only changes behavior on a
-  Matryoshka-truncated (256/512/128-dim) variant, where it now reports the
-  *actual* dimension instead of a wrong static guess.
-- `Constructed ... but a startup probe embed produced no output; RAG stays
-  lexical` — the SDK loaded but the probe call itself failed. This is new:
-  previously a bad model file would silently keep pretending to be a working
-  768-dim embedder until the first real query quietly failed.
-- `No embedding model in .../models/embed; RAG stays lexical` or `AI Edge RAG
-  SDK not on the classpath` — unchanged from before, expected if you haven't
-  uncommented the gradle deps / pushed model files yet.
-
-Then confirm retrieval quality end to end:
-
-```bash
-curl -sS -X POST "$HOST/rag/reindex" -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -d '{}'
-# repeat until "remaining": 0
-
 curl -sS -X POST "$HOST/v1/embeddings" -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"input":["test query"],"input_type":"query"}' | head -c 300
+  -d '{"input":["car insurance"],"input_type":"query"}' | head -c 200
+adb logcat -s LiteRtEmbedder
 ```
 
-A vector of the length reported in the logcat line above (not necessarily
-768) confirms the measured dimension is actually what's being stored and
-served.
+768 numbers, `"model":"embeddinggemma-2-text-270m@768"`, and one line in the log
+saying how long the model took to open. After five quiet minutes: "closed".
 
 ### 3d. Client CRUD (unchanged this session, spot-check while you're in there)
 

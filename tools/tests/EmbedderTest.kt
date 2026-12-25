@@ -4,9 +4,8 @@
  *
  * Compiles and runs against the REAL source file
  * (app/src/main/java/com/adabala/medha/rag/Embedder.kt) — Embedder.kt has no
- * Android or kotlinx.coroutines dependency, so unlike AiEdgeEmbedder.kt (which
- * needs Context, reflection, and a real device to mean anything) this can be
- * verified on a bare JVM.
+ * Android or kotlinx.coroutines dependency. LiteRtEmbedder.kt, which has, is
+ * covered by EmbedModelTest.kt.
  *
  * Run with: tools/tests/run.sh
  */
@@ -95,9 +94,7 @@ fun main() {
         check("decode(encode(v)) round-trips exactly at 768 dims", v.indices.all { approx(v[it], decoded[it], 1e-6f) })
     }
     run {
-        // A Matryoshka-truncated variant must round-trip too — this is
-        // exactly the case the AiEdgeEmbedder dimension-probe fix now
-        // measures correctly instead of assuming 768.
+        // A Matryoshka-truncated variant must round-trip too.
         val v = FloatArray(256) { i -> i * 0.01f - 1f }
         val decoded = Embedder.decode(Embedder.encode(v))
         check("256-dim (Matryoshka) vector round-trips", v.indices.all { approx(v[it], decoded[it], 1e-6f) })

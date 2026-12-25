@@ -17,8 +17,8 @@ for f in MainActivity InferenceService LlmEngine LocalServer SystemInfo MemoryRe
          MedhaApplication; do
   need "app/src/main/java/com/adabala/medha/$f.kt"; done
 for f in auth/ClientRegistry sched/InferenceScheduler sched/SchedulerConfig \
-         notify/NotificationHub notify/MedhaWidgetProvider data/MedhaDatabase \
-         data/Entities rag/Retriever rag/Embedder rag/AiEdgeEmbedder diag/Diagnostics \
+         notify/NotificationHub notify/BriefWidgets data/MedhaDatabase \
+         data/Entities rag/Retriever rag/Embedder rag/EmbedModel rag/LiteRtEmbedder EmbedCard diag/Diagnostics \
          ui/ClientListAdapter auth/MedhaAccessContract auth/AccessRequestActivity; do
   need "app/src/main/java/com/adabala/medha/$f.kt"; done
 
@@ -47,6 +47,7 @@ need "tools/tests/BriefJsonTest.kt"
 need "docs/MULTIMODAL-SPEC-RESPONSE.md"
 need "tools/tests/ChatRequestParserTest.kt"
 need "tools/tests/MultimodalProbeTest.kt"
+need "tools/tests/EmbedModelTest.kt"
 need "app/src/main/java/com/adabala/medha/oai/ChatRequestParser.kt"
 need "app/src/main/java/com/adabala/medha/oai/MultimodalProbe.kt"
 need "app/src/main/java/com/adabala/medha/BriefActivity.kt"

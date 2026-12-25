@@ -732,6 +732,7 @@ class LocalServer(
                             }
                         }
                         put("vectorSearch", retriever.vectorEnabled)
+                        embedder.trouble?.let { put("vectorSearchTrouble", it) }
                         put("embeddedChunks", db.countEmbedded(retriever.embeddingId))
                         SystemInfo.deviceInfo().forEach { (k, v) -> put(k, v) }
                         put("memTotalMb", mem.totalMb)
@@ -1369,15 +1370,8 @@ class LocalServer(
                 }
 
                 post("/v1/embeddings") {
-                    if (!embedder.isReady) {
-                        return@post call.respond(
-                            HttpStatusCode.NotImplemented,
-                            ErrorResponse(
-                                "no embedding model is loaded; RAG is running in lexical mode",
-                                "not_implemented"
-                            )
-                        )
-                    }
+                    call.requireCap(ClientRegistry.Cap.RAG) ?: return@post
+                    if (!embedder.isReady) return@post call.noEmbeddings()
                     val req = call.receive<EmbeddingsRequest>()
                     val inputs = req.input
                     if (inputs.isEmpty()) return@post call.badRequest("input must not be empty")
@@ -1395,6 +1389,7 @@ class LocalServer(
                         if (asQuery) embedder.embedQuery(t) else embedder.embedDocument(t, null)
                     }
                     if (vectors.any { it == null }) {
+                        if (!embedder.isReady) return@post call.noEmbeddings()
                         return@post call.respond(
                             HttpStatusCode.InternalServerError,
                             ErrorResponse("embedding failed for one or more inputs", "embed_failed")
@@ -1470,12 +1465,7 @@ class LocalServer(
                     // namespace isolation every other path enforces was
                     // simply absent here.
                     val client = call.requireCap(ClientRegistry.Cap.RAG) ?: return@post
-                    if (!embedder.isReady) {
-                        return@post call.respond(
-                            HttpStatusCode.NotImplemented,
-                            ErrorResponse("no embedding model is loaded", "not_implemented")
-                        )
-                    }
+                    if (!embedder.isReady) return@post call.noEmbeddings()
                     val req = call.receive<ReindexRequest>()
                     val asked = req.collection?.takeIf { it.isNotBlank() }
                     // A null collection means "everything", which for a
@@ -2538,6 +2528,16 @@ class LocalServer(
         }
         return c
     }
+
+    /** 501 with what to do about it: this is the state every phone starts in. */
+    private suspend fun ApplicationCall.noEmbeddings() = respond(
+        HttpStatusCode.NotImplemented,
+        ErrorResponse(
+            embedder.trouble?.let { "the embedding model can't be used: $it" }
+                ?: "no embedding model on this phone: open Medha, Settings, Meaning search",
+            "not_implemented"
+        )
+    )
 
     private suspend fun ApplicationCall.rejected(e: InferenceScheduler.Rejected) {
         response.header(HttpHeaders.RetryAfter, e.retryAfterSeconds.toString())

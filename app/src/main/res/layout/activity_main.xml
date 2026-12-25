@@ -383,6 +383,43 @@
                 android:textColor="?android:attr/textColorSecondary"
                 android:visibility="gone" android:text="@string/config_locked" />
         </LinearLayout>
+
+        <!-- The second model, the one that finds things by meaning: EmbedCard.kt. -->
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="22dp" android:paddingBottom="8dp" android:paddingStart="4dp"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textColor="?attr/colorPrimary"
+            android:text="@string/sec_embed" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@drawable/bg_brief_card"
+            android:padding="14dp">
+            <TextView android:id="@+id/embedText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="?attr/textAppearanceBodyMedium" android:text="" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/embedProgress"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:max="100"
+                android:visibility="gone" />
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEmbedMain"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginEnd="10dp"
+                    android:text="@string/embed_download" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEmbedPick"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/embed_pick" />
+            </LinearLayout>
+        </LinearLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:paddingTop="22dp" android:paddingBottom="8dp" android:paddingStart="4dp"
             android:textAppearance="?attr/textAppearanceTitleSmall"
