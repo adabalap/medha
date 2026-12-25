@@ -180,6 +180,7 @@ docs/RELEASE-v0.28.0.md
 docs/RELEASE-v0.29.0.md
 docs/RELEASE-v0.30.0.md
 docs/RELEASE-v0.31.0.md
+docs/RELEASE-v0.34.0.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md
@@ -254,6 +255,7 @@ tools/tests/ChatRequestParserTest.kt
 tools/tests/DayLineTest.kt
 tools/tests/EmbedderTest.kt
 tools/tests/EngineFailureTest.kt
+tools/tests/EngineStreamTest.kt
 tools/tests/HgFaceTest.kt
 tools/tests/MultimodalLadderTest.kt
 tools/tests/MultimodalProbeTest.kt
@@ -284,6 +286,10 @@ tools/tests/package-lock.json
 tools/tests/package.json
 tools/tests/run.sh
 tools/tests/sample_pwa_smoke_test.js
+tools/tests/stubs/engine/Android.kt
+tools/tests/stubs/engine/Diag.kt
+tools/tests/stubs/engine/LiteRtLm.kt
+tools/tests/stubs/engine/Medha.kt
 tools/tests/stubs/org/json/Stubs.kt
 tools/tests/webapp_markdown_test.js
 tools/tests/webapp_smoke_test.js

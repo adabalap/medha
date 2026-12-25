@@ -813,7 +813,7 @@ class LocalServer(
                     permit.use {
                         call.prepareSse()
                         call.respondTextWriter(ContentType.Text.EventStream) {
-                            engine.generateStream(req.prompt, req.system).collect { delta ->
+                            engine.generateStream(req.prompt, req.system, req.maxTokens).collect { delta ->
                                 // Payload is JSON-encoded so newlines survive SSE
                                 // framing. The old code emitted a raw string with
                                 // "\n" escaped by hand, which broke any consumer
@@ -1312,11 +1312,14 @@ class LocalServer(
                                 // pointing hf_agent at this.
                                 write("data: ${chunk(id, created, roleDelta = true)}\n\n")
                                 flush()
-                                engine.generateStream(prompt, system).collect { delta ->
+                                var pieces = 0
+                                engine.generateStream(prompt, system, req.maxTokens).collect { delta ->
+                                    pieces++
                                     write("data: ${chunk(id, created, content = delta)}\n\n")
                                     flush()
                                 }
-                                write("data: ${chunk(id, created, finish = "stop")}\n\n")
+                                val cut = (req.maxTokens ?: 0).let { it > 0 && pieces >= it }
+                                write("data: ${chunk(id, created, finish = if (cut) "length" else "stop")}\n\n")
                                 flush()
                                 write("data: [DONE]\n\n")
                                 flush()

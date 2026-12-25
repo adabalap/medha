@@ -323,10 +323,10 @@ path whitelist.
    used from memory. These are the most likely source of a first-build error.
    `embeddedServer` returning `ApplicationEngine` is correct for Ktor 2.x but
    **breaks on Ktor 3.x** — do not bump that dependency casually.
-2. **LiteRT-LM 0.13.1.** Every call into it (`Backend.GPU()`, `EngineConfig`,
-   `createConversation`, `sendMessage`, the `sendMessageAsync` reflection probe)
-   is preserved byte-for-byte from your working code. Nothing new was invented
-   against that API.
+2. **LiteRT-LM 0.21.0** (0.13.1 until v0.33.1). `LlmEngine` calls it directly;
+   the `sendMessageAsync` reflection probe is gone, because no version has the
+   method it looked for (see docs/RELEASE-v0.34.0.md). tools/tests/EngineStreamTest
+   runs the real `LlmEngine.kt` against a stand-in with the library's shapes.
 3. **Android resource references.** `tokenText` / `btnCopyToken` were added to
    `activity_main.xml` and are consumed via ViewBinding; the new strings exist
    in `strings.xml`. Consistent by inspection, not by an `aapt` run.
