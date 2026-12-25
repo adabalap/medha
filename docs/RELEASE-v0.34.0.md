@@ -6,6 +6,10 @@ photos and voice, and the first version line that can also make embeddings (used
 from v0.35.0). Models already on the phone are used as they are; the first start
 rebuilds its cache and takes longer.
 
+Since 0.20.0 the library is compiled for Java 25, which the D8 inside AGP 8.7.3
+cannot read, so the build now puts R8/D8 8.13.25 on its classpath
+(`build.gradle.kts`). It changes how the APK is made, not what is in it.
+
 ## Three things that never worked, and now do
 Medha looked for `sendMessageAsync(String)` by reflection. No version of the
 library has it: the method takes a second argument with a Kotlin default, which
