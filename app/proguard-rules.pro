@@ -29,24 +29,6 @@
 }
 
 # ---------------------------------------------------------------------------
-# AI Edge RAG SDK, also reached by reflection
-# ---------------------------------------------------------------------------
-#
-# AiEdgeEmbedder resolves GeckoEmbeddingModel via Class.forName and then
-# probes several constructor shapes and several embedding method names. Same
-# reasoning as above, with the same silent failure: a renamed class means the
-# embedder reports "SDK not on the classpath" and RAG quietly drops to lexical
-# search, which looks like a configuration choice rather than a bug.
-#
-# -dontwarn because the dependency is optional (commented out in
-# build.gradle.kts by default); without it R8 fails the build on missing
-# references when the SDK is absent.
--keep class com.google.ai.edge.localagents.** { *; }
--dontwarn com.google.ai.edge.localagents.**
--keep class com.google.mediapipe.** { *; }
--dontwarn com.google.mediapipe.**
-
-# ---------------------------------------------------------------------------
 # kotlinx.serialization
 # ---------------------------------------------------------------------------
 #

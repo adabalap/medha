@@ -106,3 +106,8 @@ app/src/main/res/drawable/tile_soon.xml
 app/src/main/res/drawable/tile_later.xml
 app/src/main/res/drawable/tile_none.xml
 
+
+# --- removed in v0.35.0 -----------------------------------------------------
+# Embeddings through a second SDK, reached by reflection and never switched on.
+# rag/LiteRtEmbedder.kt does it with the library Medha already ships.
+app/src/main/java/com/adabala/medha/rag/AiEdgeEmbedder.kt

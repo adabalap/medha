@@ -11,6 +11,7 @@ app/src/main/AndroidManifest.xml
 app/src/main/assets/SORA_OFL.txt
 app/src/main/assets/webapp/index.html
 app/src/main/java/com/adabala/medha/BriefActivity.kt
+app/src/main/java/com/adabala/medha/EmbedCard.kt
 app/src/main/java/com/adabala/medha/InferenceService.kt
 app/src/main/java/com/adabala/medha/LlmEngine.kt
 app/src/main/java/com/adabala/medha/LocalServer.kt
@@ -75,8 +76,9 @@ app/src/main/java/com/adabala/medha/oai/MultimodalLadder.kt
 app/src/main/java/com/adabala/medha/oai/MultimodalProbe.kt
 app/src/main/java/com/adabala/medha/oai/TokenCap.kt
 app/src/main/java/com/adabala/medha/oai/TranscriptionRequest.kt
-app/src/main/java/com/adabala/medha/rag/AiEdgeEmbedder.kt
+app/src/main/java/com/adabala/medha/rag/EmbedModel.kt
 app/src/main/java/com/adabala/medha/rag/Embedder.kt
+app/src/main/java/com/adabala/medha/rag/LiteRtEmbedder.kt
 app/src/main/java/com/adabala/medha/rag/Retriever.kt
 app/src/main/java/com/adabala/medha/sched/InferenceScheduler.kt
 app/src/main/java/com/adabala/medha/sched/SchedulerConfig.kt
@@ -181,6 +183,7 @@ docs/RELEASE-v0.29.0.md
 docs/RELEASE-v0.30.0.md
 docs/RELEASE-v0.31.0.md
 docs/RELEASE-v0.34.0.md
+docs/RELEASE-v0.35.0.md
 docs/TESTING.md
 docs/icon-source.svg
 samples/INTEGRATING.md
@@ -253,6 +256,7 @@ tools/tests/BriefUndoTest.kt
 tools/tests/CapturePolicyTest.kt
 tools/tests/ChatRequestParserTest.kt
 tools/tests/DayLineTest.kt
+tools/tests/EmbedModelTest.kt
 tools/tests/EmbedderTest.kt
 tools/tests/EngineFailureTest.kt
 tools/tests/EngineStreamTest.kt

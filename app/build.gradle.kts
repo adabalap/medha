@@ -42,8 +42,8 @@ android {
         applicationId = "com.adabala.medha"
         minSdk = 27
         targetSdk = 34
-        versionCode = 73
-        versionName = "0.34.0"
+        versionCode = 74
+        versionName = "0.35.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -109,7 +109,7 @@ android {
             //
             // The rules exist because Ktor resolves plugins reflectively,
             // kotlinx.serialization resolves serializers reflectively, and
-            // LlmEngine/AiEdgeEmbedder probe their SDKs by method name. R8
+            // MultimodalProbe reads the LiteRT-LM library by method name. R8
             // renaming any of those produces silent wrong behaviour in
             // release builds only — see the header comment in
             // proguard-rules.pro for the specific failure.
@@ -161,17 +161,6 @@ android {
                 "META-INF/versions/9/**"
             )
         }
-        // Only relevant once the optional embedding dependencies below are
-        // enabled: two AARs both ship LiteRT native libraries, and without a
-        // pickFirst the merge fails with a duplicate-file error.
-        jniLibs {
-            pickFirsts += setOf(
-                "**/libLiteRt.so",
-                "**/libLiteRtClGlAccelerator.so",
-                "**/liblitertlm_jni.so",
-                "**/libllm_inference_engine_jni.so"
-            )
-        }
     }
 
     lint {
@@ -213,24 +202,9 @@ dependencies {
     // set, and the Private Network Access preflight header).
     implementation("io.ktor:ktor-server-status-pages:2.3.12")
 
-    // LiteRT-LM
+    // LiteRT-LM: chat, photos, voice, and since 0.17.0 embeddings too
+    // (rag/LiteRtEmbedder.kt).
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
-
-    // ---------------------------------------------------------------------
-    // OPTIONAL: on-device embeddings (vector RAG).
-    //
-    // Uncomment BOTH lines to enable. AiEdgeEmbedder reaches the SDK by
-    // reflection, so the app builds and runs identically without them --
-    // retrieval simply stays in lexical mode.
-    //
-    // Why it is opt-in: localagents-rag pulls in mediapipe tasks-genai, which
-    // ships its own copies of the LiteRT native libraries. litertlm-android
-    // ships them too. Two AARs contributing libLiteRt.so is a packaging
-    // conflict, so enabling this ALSO needs the pickFirst rules in the
-    // packaging block above. Verify on a device before relying on it.
-    //
-    // implementation("com.google.ai.edge.localagents:localagents-rag:0.3.0")
-    // implementation("com.google.mediapipe:tasks-genai:0.10.27")
 
     // ---------------------------------------------------------------------
     // Unit tests (app/src/test — plain JVM, no device/emulator needed).

@@ -1,7 +1,8 @@
-# Vector RAG — wiring an embedder
+# Embeddings: finding things by meaning
 
-Medha now supports dense retrieval. It is **off by default** and the app behaves
-exactly as before until you enable it.
+Medha makes embeddings with **EmbeddingGemma 2** (text, 270M), run by the same
+LiteRT-LM library as the chat model. Until the model is on the phone,
+`/v1/embeddings` answers 501 and everything else works as before.
 
 ---
 
@@ -28,7 +29,7 @@ is now in the type:
 
 ```kotlin
 interface Embedder {
-    val id: String          // "embeddinggemma-300m@768" — the embedding SPACE
+    val id: String          // "embeddinggemma-2-text-270m@768" — the embedding SPACE
     val dimensions: Int
     suspend fun embedQuery(text: String): FloatArray?
     suspend fun embedDocument(text: String, title: String? = null): FloatArray?
@@ -84,44 +85,25 @@ you ingested is lost; run `POST /rag/reindex` to refill.
 
 ---
 
-## Enabling it
+## Turning it on
 
-**1. Uncomment two lines in `app/build.gradle.kts`:**
+Settings, **Meaning search**, **Download**: 165 MB from Hugging Face, once. A
+download that is stopped or loses its connection carries on from where it was.
+**Choose a file** takes the same file from the phone's storage.
 
-```kotlin
-implementation("com.google.ai.edge.localagents:localagents-rag:0.3.0")
-implementation("com.google.mediapipe:tasks-genai:0.10.27")
-```
+Either way the file must be exactly the one Medha knows, by size and SHA-256
+(`rag/EmbedModel.kt`). Vectors from two different models can't be compared, and
+Google has re-exported models under the same name before, so the address names a
+fixed revision and the fingerprint settles the rest. Anything else is refused in
+words instead of being opened.
 
-The `packaging { jniLibs { pickFirsts } }` block is already there and is
-required: `localagents-rag` ships its own copies of the LiteRT native libraries
-and so does `litertlm-android`. Two AARs contributing `libLiteRt.so` is a merge
-conflict without it.
+No restart. `/system` then reports `vectorSearch: true`; if the model is here but
+can't be used, `vectorSearchTrouble` says why.
 
-**2. Push the model and tokenizer** to the app's files dir under `models/embed/`:
+An app needs the `rag` permission, which paired apps have by default. Up to
+v0.34.0 `/v1/embeddings` didn't ask for it, because it could only answer 501.
 
-```bash
-adb push embeddinggemma-300m_seq256_f32.tflite \
-  /sdcard/Android/data/com.adabala.medha/files/models/embed/
-adb push sentencepiece.model \
-  /sdcard/Android/data/com.adabala.medha/files/models/embed/
-```
-
-Models: `litert-community/embeddinggemma-300m` on Hugging Face. Gecko variants
-also work — smaller and ~2.6× faster, less accurate.
-
-**3. Restart Medha.** `/system` will report `vectorSearch: true` and
-`embeddingModel: "<name>@<dims>"`, where `<dims>` is *measured*, not assumed —
-Medha runs one real embed call against the loaded model at startup and records
-the length of what comes back. This matters because EmbeddingGemma and Gecko
-both ship Matryoshka-truncated variants (768/512/256/128 dims) with no
-filename convention every checkpoint follows; a static guess would be a coin
-flip on anything but the default export, and guessing wrong doesn't throw — it
-silently fails every future embed call and pins RAG in lexical mode with no
-clear signal why. If the probe embed produces nothing, `createOrNull` logs why
-and returns `NoEmbedder` right there rather than shipping a broken dimension.
-
-**4. Backfill existing chunks:**
+**Existing chunks in Medha's own collections:**
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" \
@@ -135,27 +117,26 @@ Repeat until `remaining` is 0.
 
 ---
 
-## Sequence length vs chunk size
+## Long text
 
-Medha chunks to ~600 characters ≈ 150 tokens, which fits the 256-token model
-variants. If you raise `TARGET_CHARS` without also moving to a 512/1024-token
-model, the embedder **silently truncates** and indexes only the head of each
-chunk. That is invisible until retrieval quality drops.
-
----
-
-## Memory — the real constraint
-
-EmbeddingGemma-300M in fp32 is well over a gigabyte. Alongside a resident
-2B-class generation model, that will OOM most mid-range phones. Use a quantized
-variant and expect to trade some accuracy.
-
-The service releases **both** models on `TRIM_MEMORY_COMPLETE`; releasing only
-the LLM would have accomplished much less than it appeared to.
+One text is read up to **512 tokens**. The engine refuses anything longer, so
+`LiteRtEmbedder` keeps the beginning that fits, ending at a word, and tries again.
+How much fits depends on the script: roughly 2,000 characters of English, and
+well under half of that in Telugu.
 
 ---
 
-## New endpoints
+## Memory and speed
+
+It is a second model: about 330 MB while loaded, about 27 ms a text on an S26
+Ultra by Google's figures (not measured here). It loads with the first request,
+leaves after five minutes without one, and at once when Android asks for memory;
+the next request loads it again. It runs on the CPU, where it is as fast as on
+the GPU, and the GPU stays with the chat model.
+
+---
+
+## Endpoints
 
 ```
 POST /v1/embeddings   {"input":["..."], "input_type":"query"|"document"}
@@ -178,12 +159,9 @@ unembedded rows; RRF fusion — items in both lists rank first, single-sided
 fusion, topK, no duplicates, and specifically that an exact-identifier chunk
 survives fusion.
 
-**Not verified:** the AI Edge RAG SDK binding itself. `AiEdgeEmbedder` reaches
-the SDK by reflection and tries several known method and constructor shapes,
-because that surface has changed between releases. If none match it logs and
-returns `NoEmbedder` — RAG stays lexical rather than the app failing. **This is
-the part to test first on device**, and the native-library conflict is the most
-likely problem.
+`tools/tests/EmbedModelTest` adds 56: the download against a server that drops
+lines, ignores ranges and sends wrong bytes; long text in English and Telugu;
+loading, resting, giving memory back, and a library that won't load.
 
-Watch `logcat -s AiEdgeEmbedder` on startup: it says explicitly whether it found
-the model files, found the SDK, and constructed the delegate.
+**Not verified:** the model itself on a phone. `logcat -s LiteRtEmbedder` says when
+it opens, how long that took, and why if it doesn't.

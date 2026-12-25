@@ -95,6 +95,12 @@ class MainActivity : AppCompatActivity() {
             if (uri != null) importModel(uri)
         }
 
+    private lateinit var embedCard: EmbedCard
+    private val pickEmbedModel =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) embedCard.picked(querySize(uri)) { contentResolver.openInputStream(uri) }
+        }
+
     private val pollRunnable = object : Runnable {
         override fun run() {
             refresh()
@@ -112,6 +118,9 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        embedCard = EmbedCard(
+            binding, com.adabala.medha.rag.EmbedModelStore.shared(filesDir)
+        ) { pickEmbedModel.launch(arrayOf("*/*")) }
         setupNavigation()
         setupScheduler()
 
@@ -1074,7 +1083,10 @@ class MainActivity : AppCompatActivity() {
                   multipart: file, model, language?,
                   prompt?, response_format?
                   WAV or raw 16-bit PCM, up to 30s
-            POST  /v1/embeddings       501 (no embedder)
+            POST  /v1/embeddings       {input[], input_type:
+                  "query"|"document"}
+                  501 until Settings > Meaning search
+                  has its model
 
             POST  /rag/ingest
             POST  /rag/query
@@ -1528,6 +1540,9 @@ class MainActivity : AppCompatActivity() {
                     lastSystemJson = system
                     lastSchedulerJson = sched
                     renderSchedulerCard(sched)
+                    embedCard.serverSays(system?.let {
+                        runCatching { JSONObject(it).optString("vectorSearchTrouble") }.getOrNull()
+                    })
                     render(health, system, metrics)
                     renderToken()
                 }

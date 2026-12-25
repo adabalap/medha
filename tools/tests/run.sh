@@ -5,9 +5,8 @@
 # app/src/main/assets/webapp/index.html rather than duplicated.
 #
 # What this does NOT cover, and why: everything else that changed in the
-# scheduler/streaming/embedder work (InferenceScheduler's admission control,
-# AiEdgeEmbedder's reflection probe) needs a real Android classpath and a real
-# kotlinx.coroutines jar to even compile, let alone run meaningfully — a
+# scheduler work (InferenceScheduler's admission control, the LiteRT library
+# itself) needs a real Android classpath to even compile, let alone run meaningfully — a
 # thermal-headroom reading or a LiteRT native call can't be faked into
 # something worth trusting. Those live as instrumented/Robolectric-backed
 # tests under app/src/test and app/src/androidTest instead, run via
@@ -160,6 +159,15 @@ kotlinc -nowarn -cp "$COROUTINES" stubs/engine/*.kt "$SRC/LlmEngine.kt" "$SRC/oa
   "$SRC/oai/MultimodalLadder.kt" "$SRC/oai/BackendConstraint.kt" EngineStreamTest.kt \
   -include-runtime -d "$WORK/engine.jar"
 java -cp "$WORK/engine.jar:$COROUTINES" EngineStreamTestKt
+
+echo
+echo "== EmbedModelTest =="
+# The real download, check and removal of the embedding model against a server
+# that drops lines and sends wrong bytes, and the real LiteRtEmbedder.kt against
+# a stand-in library that refuses long text in the library's own words.
+kotlinc -nowarn -cp "$COROUTINES" stubs/engine/*.kt "$SRC/rag/Embedder.kt" "$SRC/rag/EmbedModel.kt" \
+  "$SRC/rag/LiteRtEmbedder.kt" EmbedModelTest.kt -include-runtime -d "$WORK/embedmodel.jar"
+java -cp "$WORK/embedmodel.jar:$COROUTINES" EmbedModelTestKt
 
 echo
 echo "== EmbedderTest =="
